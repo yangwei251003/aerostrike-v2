@@ -8,9 +8,10 @@ const icon=s=>'<svg><use href="#'+s+'"/></svg>'
 const be=(k,n,v)=>'<b>'+k+'</b><span>'+n+'</span>'+(v?'<small>'+v+'</small>':'')
 function stage(name,action,athlete=true){
  const swap=athlete?button('scene-next','<b>'+demos[0].name+'</b> '+icon('next'),'pickDemo'):'<span>3D</span>'
- return '<div class="bay"><div class="bay-top"><b>'+name+'</b>'+swap+'</div><div id="turntable"></div><div class="orbit">'+
+ const scrub=athlete?'<div class="seekPose"><output>准备</output><input aria-label="击球前后毫秒，拖动定格" type="range" min="-400" max="1030" step="5" value="-400">'+button('scene-hit','触球')+'</div>':''
+ return '<div class="bay"><div class="bay-top"><b>'+name+'</b>'+swap+'</div><div id="turntable"></div>'+scrub+'<div class="orbit">'+
    button('scene-reset',icon('focus')+'复位')+button('scene-spin',icon('orbit')+'旋转')+button('scene-play',icon('play')+action,'demo')+
-   '</div><small>拖动旋转　·　滚轮缩放</small></div>'
+   '</div><small>拖动旋转　·　滚轮缩放'+(athlete?'　·　拖动进度条定格':'')+'</small></div>'
 }
 const grid=(cls,list)=>'<div class="'+cls+'">'+list.join('')+'</div>'
 const selected=ok=>ok?' selected':''

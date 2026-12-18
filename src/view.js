@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {createRival} from './rival.js'
-import {createArms} from './arms.js'
+import {createArms,restAxis,presentedBall} from './arms.js'
 import {venue} from './venue.js'
 import {threads,artIndex} from './atelier.js'
 import {makeImpact,makeWake} from './impact.js'
@@ -79,11 +79,13 @@ function shuttle(scene){
     obj.scale.setScalar(1+clamp((d-1)/7)*.88)
     const flying=m.state==='flight'
     const v=V(q.vx,q.vy,q.vz)
+    const presenting=(m.state==='ready'&&!m.feeding)||m.state==='serve'
     const dest=flying?v.clone().negate().normalize():m.state==='point'?V(.3,.05,1).normalize():V(.15,1,.31).normalize()
-    if(flying&&m.air<.063)axis.copy(dest)
+    if(presenting)dest.copy(restAxis).multiply(V(m.server?-1:1,1,m.server?-1:1))
+    if(presenting||flying&&m.air<.063)axis.copy(dest)
     axis.lerp(dest,1-Math.exp(-dt*40)).normalize()
     obj.quaternion.setFromUnitVectors(up,axis)
-    angle+=dt*(flying?49:1);head.rotation.y=angle
+    angle=presenting?0:angle+dt*(flying?49:1);head.rotation.y=angle
     obj.position.copy(q)
     streak.visible=!!(fx&&flying&&d>.65)
     if(!streak.visible)return
@@ -172,11 +174,7 @@ export async function createView(canvas){
    const overhead=go&&m.incoming&&m.plan.c.y>1.8
    lean=mix(lean,overhead?.31:0,ease(8))
    camera.position.set(b.x+.012*sin(travel*.5)*motion,eye,b.z+lean-.68*fall)
-   let q=m.ball
-   if(!m.server&&(prep||serve)){
-     const drop=prep?0:clamp((m.elapsed-.032)/.204)**2
-     q=V(b.x+.02+.06*drop,mix(eye-.25,1.10,drop),b.z-.62-.11*drop)
-   }
+   const q=prep||serve?presentedBall(m.server?a:b,t,m.server,prep?0:m.elapsed):m.ball
    let dx=q.x-b.x,z=b.z+lean-q.z,dy=q.y-eye
    const d=hypot(dx,z)
    const homeYaw=atan2(b.x-a.x,b.z-a.z)
@@ -201,7 +199,7 @@ export async function createView(canvas){
    const cut=third(m,opt,camera,dt,reset)
    hands.visible=!cut
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
-   rival.update({...a,dt,t,reset,ball:q,contact:a.shot?.contact})
+   rival.update({...a,dt,t,reset,ready:prep&&!!m.server,ball:q,contact:a.shot?.contact})
    const power=m.decision?clamp(.63+m.power*.37):m.charge||0
    const shot=b.shot&&go&&m.hitter===0&&m.air===0?{...b.shot,time:0}:b.shot
    if(!cut)arms.update({...b,skin:finish(b.skin,opt.plain),suit:opt.plain?0:b.suit,shot,lean,reset:reset||previousCut,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})

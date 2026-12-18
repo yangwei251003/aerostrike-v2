@@ -122,6 +122,9 @@ export function guidance(m){
  const why=lost?.reason||''
  if(/到位|落地/.test(why)&&lost?.late)return ['晚了半拍，等绿圈刚亮就出手。','week',2]
  if(/到位|落地/.test(why))return ['回位偏慢，试试先挡网再反抽。','week',1]
- if(/网|界/.test(why))return ['落点往界内收半步，再练长短变化。','week',0]
+ if(/发球错区/.test(why))return ['发球瞄准对角亮区，别越过中线。','week',0]
+ if(/发球过短/.test(why))return ['发球瞄深一点，越过对方的前发球线。','week',0]
+ if(/网/.test(why))return ['低球尽早到位，试试挑高过网。','week',0]
+ if(/界/.test(why))return ['落点往界内收半步，再练长短变化。','week',0]
  return ['用相同起手把对方调向两角。','week',0]
 }

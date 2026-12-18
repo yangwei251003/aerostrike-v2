@@ -17,11 +17,24 @@ function orientation(shaft,hint){
   const Z=V().crossVectors(X,Y);
   return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z));
 }
-function pose(p,axis,normal,anatomy=V(.25,-.12,1)){
-  return {p,q:orientation(axis,normal),h:orientation(axis,anatomy)};
+function pose(p,axis,normal){
+  return {p,q:orientation(axis,normal)};
 }
 function blend(a,b,t){
-  return {p:a.p.clone().lerp(b.p,t),q:a.q.clone().slerp(b.q,t),h:a.h.clone().slerp(b.h,t)};
+  return {p:a.p.clone().lerp(b.p,t),q:a.q.clone().slerp(b.q,t)};
+}
+// Pose measured against the bevel-grip mesh (wrist seam to proximal ring).
+// Transport roll through shaft singularities instead of twisting palm and
+// handle independently. The face can strike on either side of the strings.
+const gripRoll=Q().setFromAxisAngle(UP,-Math.atan2(.391,.897))
+export const restAxis=V(.17,1,.17).normalize()
+// Millimetre calibration of the two finger pads to the outside of the skirt.
+// Ball coordinates always denote the centre of the cork's hemispherical base.
+const pinch=Q().set(-.55276,-.5793,-.13565,.5835).normalize()
+const padOffset=V(-.0176,.07759,.02047)
+export function presentedBall(b,t,server,elapsed){
+  const s=server?-1:1,drop=clamp((elapsed-.032)/.204,0,1)**2
+  return V(b.x+s*(.02+.06*drop),lerp(1.421+.008*sin(t*2.26),1.10,drop),b.z-s*(.62+.11*drop))
 }
 // Hermite centreline with unwrapped wrist roll. Wrist and head share a shaft.
 function sample(keys,t){
@@ -35,15 +48,13 @@ function sample(keys,t){
   const m1=after.p.clone().sub(a.p).multiplyScalar(span/(t3-ta));
   const p=a.p.clone().lerp(b.p,u*u*(3-2*u)).addScaledVector(m0,u*v*v).addScaledVector(m1,-u*u*v);
   const q=a.q.clone().slerp(b.q,u);
-  const h=a.h.clone().slerp(b.h,u);
-  // Project the grip back onto the shaft if the hand and the face rolled at different rates.
-  h.premultiply(Q().setFromUnitVectors(UP.clone().applyQuaternion(h),UP.clone().applyQuaternion(q)));
-  return {p,q,h};
+  return {p,q};
 }
 export function createArms(scene,camera){
   const racket=makeRacket(), body=makePlayer(scene);
   scene.add(racket);
   const origin=new T.Vector3(),view=Q();
+  let palm=null;
   const fromEye=(x,y,z)=>V(x,y,z).applyQuaternion(view);
   const rel=(p)=>V(p.x,p.y,p.z).sub(origin);
   const prep=(ready,t,energy,vx,vz,power,aim)=>{
@@ -52,13 +63,13 @@ export function createArms(scene,camera){
     const shift=.008*sin(1.65*t)+.011*sin(t*10)*travel-.004*vx;
     const aspect=clamp(camera.aspect/1.5,.58,1);
     if(ready){
-      const grip=fromEye(.293*aspect+shift+.036*power,-.211+bounce+.033*power,-.513+.064*power);
-      return pose(grip,fromEye(.103+.18*power,.546+.28*power,-.61),fromEye(-.47+.12*aim,.18,1));
+      const grip=fromEye(.277*aspect+shift+.023*power,-.239+bounce+.021*power,-.479+.027*power);
+      return pose(grip,fromEye(-.159+.10*power,.935,-.054),fromEye(-.58+.12*aim,.18,1));
     }
-    const grip=fromEye(.281*aspect+shift+.071*power,-.204+bounce-.023*travel+.074*power,-.494+.048*power);
+    const grip=fromEye(.286*aspect+shift+.06*power,-.228+bounce-.019*travel+.068*power,-.487+.036*power);
     return pose(grip,
-      fromEye(.21+.25*power+.052*sin(t*1.95)+.09*aim,.567+.064*cos(t*1.8)+.21*power,-.603+.15*power),
-      fromEye(-.38,.19,.91));
+      fromEye(-.101+.22*power+.049*sin(t*1.95)+.066*aim,.822+.046*cos(t*1.8),-.205+.071*power),
+      fromEye(-.54,.19,.91));
   };
   function motion(shot,idle,serve,power,aim,style,lean=0){
     const t=shot.time,kind=shot.kind==='jump'?'smash':shot.kind;
@@ -91,7 +102,7 @@ export function createArms(scene,camera){
     if(high){
       axis=V(clamp(contact.x*.73-.17,-.62,.47),.89,clamp(contact.z*.38+.04,-.47,.13));
     } else if(serveShot){
-      axis=V(-.65,-.35,-.67);
+      axis=back?V(-.78,-.42,-.38):V(-.48,-.34,-.65);
     }else{
       const slope=clamp(contact.y+.18,-.65,.6);
       axis=V(back?clamp(contact.x-.26,-.82,-.42):clamp(contact.x-.17+.21*step(contact.x,.18,.43),-.33,.83),
@@ -101,11 +112,17 @@ export function createArms(scene,camera){
     }
     axis.normalize();
     const face=V(-aim*.22,high?(kind==='smash'?.36:kind==='clear'?-.32:.06):low?-.56:-.13,1);
-    const elbow=high?V(.35,-.52,1):low?V(.33,.02,.95):V(.27,-.35,1);
     const grip=contact.clone().addScaledVector(axis,-reach);
-    const hit=pose(grip,axis,face,elbow);
+    const hit=pose(grip,axis,face);
     let keys;
-    if(kind==='kill'||kind==='drive'||kind==='block'||kind==='dive'){
+    if(serveShot&&back){
+      // A compact thumb push with a short take-back. The free hand stays
+      // above the face as the racket comes underneath the shuttle.
+      const set=pose(grip.clone().add(V(-.06,.095,.072)),V(-.81,-.51,-.12),V(.13,-.19,1))
+      const draw=pose(grip.clone().add(V(-.044,.031,.115)),V(-.85,-.48,.018),V(.12,-.21,1))
+      const push=pose(grip.clone().add(V(-.022,.033,-.09)),V(-.73,-.25,-.6),V(.12,-.24,1))
+      keys=[[-.236,serve],[-.122,set],[-.057,draw],[0,hit],[.064,push],[.131,push],[.32,idle]]
+    }else if(kind==='kill'||kind==='drive'||kind==='block'||kind==='dive'){
       const tap=kind==='kill',block=kind==='block'||kind==='dive'
       const ready=pose(grip.clone().add(V(.07*sign,tap?.044:-.025,.14)),axis.clone().add(V(.19*sign,.18,.72)),V(-sign*.34,-.18,1))
       const send=pose(grip.clone().add(V(-.095*sign,tap?-.13:.032,block?.074:-.068)),axis.clone().add(V(-sign*.25,tap?-.61:.13,block?.09:-.5)),V(-sign*.12,tap?.51:-.27,1))
@@ -113,14 +130,17 @@ export function createArms(scene,camera){
       keys=[[-.27,idle],[-.084,ready],[0,hit],[block?.088:.046,send],[close,idle]]
     }else if(high){
       const take=pose(V(.45,.035,-.131), V(.31,.75,.62),V(-.75,-.45,.24));
-      const load=pose(V(.37,.255,.034),V(.38,.14,.96),V(-.52,-.81,.24),V(.18,-.98,.55));
-      const snap=pose(grip.clone().add(V(.098,-.093,.19)),V(.25,.92,.36),V(-.58,-.4,.95),V(.1,-.6,1));
-      const follow=pose(grip.clone().add(V(-.119,-.19,-.092)),V(-.39,.12,-.96),V(-.1,.88,.37),V(.68,-.42,1));
-      const cross=pose(V(-.044,-.143,-.47),V(-.81,-.66,-.31),V(.15,.65,.68),V(.74,.1,.63));
-      const finish=pose(V(.079,-.34,-.398),V(-.36,-.7,-.52),V(.7,.25,.83));
+      const load=pose(V(.37,.255,.034),V(.38,.14,.96),V(-.52,-.81,.24));
+      const snap=pose(grip.clone().add(V(.098,-.093,.19)),V(.25,.92,.36),V(-.58,-.4,.95));
+      const chop=kind==='drop',steep=kind==='smash'
+      const follow=pose(grip.clone().add(V(-.101*sign,steep?-.22:chop?-.084:-.057,-.105)),
+        V(-sign*(chop?.55:.33),steep?-.14:chop?.24:.49,-.89),V(-.1,steep?.88:.47,.54));
+      const cross=pose(V(chop?.14:-.044,steep?-.186:chop?.012:-.04,-.47),
+        V(-.76,steep?-.66:chop?-.21:-.05,-.48),V(.15,.65,.68));
+      const finish=pose(V(chop?.245:.085,steep?-.34:-.243,-.41),V(-.36,-.7,-.52),V(.7,.25,.83));
       if(back){take.p.x=-.08;load.p.x=-.15;snap.p.x-=.11;cross.p.x=.37;finish.p.x=.33;}
-      keys=[[-.35,idle],[-.21,take],[-.099,load],[-.022/speed,snap],[0,hit],
-        [.024/speed,follow],[.102/speed,cross],[.205,finish],[.415,idle],[.6,idle]];
+      keys=[[-.35,idle],[-.21,take],[-.099,load],[-.028/speed,snap],[0,hit],
+        [.035/speed,follow],[.113/speed,cross],[.224,finish],[.415,idle]];
     } else {
       const standby=serveShot?serve:idle;
       const wind=serveShot?
@@ -130,19 +150,19 @@ export function createArms(scene,camera){
         grip.clone().add(V(serveShot?.13:sign*.046,low?.02:-.03,.117)),
         axis.clone().add(V(serveShot?.59:sign*.23,low?-.18:.165,.58)),
         V(-.32*sign,-.4,1));
-      const turn=serveShot?V(-.14,.46,-.78):V(axis.x*.69-.095,axis.y+.40,-.59);
+      const turn=serveShot?V(-.48,.48,-.49):V(axis.x*.69-.095,axis.y+.40,-.59);
       const forward=pose(grip.clone().add(V(-.058*sign,low?.089:.025,-.049)),turn,V(-.15*sign,-.31,1));
       const end=serveShot?
-        pose(V(.114,-.102,-.555),V(-.25,.77,-.55),V(-.1,-.4,1)):
+        pose(V(.031,-.087,-.461),V(-.286,.87,.122),V(-.1,-.4,1)):
         pose(V(.216-.074*sign,-.147,-.553),V(-.31*sign,.62,-.71),V(-.3*sign,-.12,1));
       keys=[[-.35,standby],[-.213,standby],[-.105,wind],[-.035/speed,hook],[0,hit],
         [.042/speed,forward],[.132,end],[.34,idle],[.54,idle]];
     }
     const path=sample(keys,t)
     // In a fast net exchange recover to the outside guard, keeping central vision open.
-    if(t>.058&&kind!=='dive'){
+    if(t>.058&&kind!=='dive'&&!serveShot){
       const room=step(t,.058,.18)*(1-step(t,.24,.39))
-      const follow=pose(fromEye(.303,-.245,-.49),fromEye(.31,.31,-.64),fromEye(-.38,.05,.93))
+      const follow=pose(fromEye(.303,-.245,-.49),fromEye(.04,.66,-.28),fromEye(-.38,.05,.93))
       return blend(path,follow,room*(high?.46:.93))
     }
     return path;
@@ -169,7 +189,7 @@ export function createArms(scene,camera){
     const {shot,ball,ready,t=0,power=0,energy=1,vx=0,vz=0,aimX=0}=s;
     surface(s.skin,s.main,s.suit)
     camera.getWorldPosition(origin);camera.getWorldQuaternion(view);
-    if(s.reset){last=start=null;previousKind='';clock=-1;}
+    if(s.reset){palm=null;last=start=null;previousKind='';clock=-1;}
     const idle=prep(false,t,energy,vx,vz,power,aimX);
     const serve=prep(true,t,energy,vx,vz,power,aimX);
     let grip=ready?serve:idle,load=.30-.20*power;
@@ -201,28 +221,47 @@ export function createArms(scene,camera){
     const across=style?.back&&shot?step(h,-.27,-.055)*(1-step(h,.06,.23)):0
     const rightElbow=fromEye(.32+.009*vx+.066*height-.19*across,
       -.46+.153*height-.08*across-.15*(s.fall||0),-.096-.12*height).add(origin)
-    const knuckles=grip.h.clone().multiply(Q().setFromAxisAngle(UP,-.26));
-    body.right.update(racket.position,knuckles,rightElbow,load);
+    const axis=UP.clone().applyQuaternion(grip.q);
+    const cue=rightElbow.clone().sub(racket.position).normalize()
+    // As the forearm rises through the stroke the elbow comes forward.
+    // Bias the bend plane outwards near full extension (shaft parallel to arm).
+    const folded=step(-axis.dot(cue),.54,.96)
+    cue.addScaledVector(fromEye(.58,.27,.15),folded).normalize()
+    let knuckles=orientation(axis,cue).multiply(gripRoll)
+    if(palm){
+      const oldAxis=UP.clone().applyQuaternion(palm)
+      const align=Q().setFromUnitVectors(oldAxis,axis).multiply(palm)
+      const freedom=1-Math.abs(axis.dot(cue))
+      knuckles=align.rotateTowards(knuckles,(s.dt??1/60)*23*step(freedom,.004,.13))
+    }
+    palm=knuckles
+    const shoulder=fromEye(.211,-.275,.065).add(origin)
+    body.right.update(racket.position,knuckles,rightElbow,load,shoulder)
     // The free hand releases the shuttle, tracks high incoming shots, then clears the hitting arc.
     const release=shot?.kind==='serve';
     const overhead=shot&&shot.contact&&style.high;
     const leadIn=step(h,first,first+.068)*(1-step(first,-.16,-.086));
     const point=overhead?leadIn*step(h,-.34,-.21)*(1-step(h,-.139,-.021)):0;
-    const hold=ready&&!shot?1:release?1-step(h,-.21,-.06):0;
+    const hold=ready&&!shot?1:release?1-step(h,-.213,-.027):0;
     const support=s.fall||0
     const active=hold>.001||point>.001||support>.01;
     body.left.hand.visible=body.left.bone.visible=active;
     if(active){
-      const home=fromEye(-.37,-.62,-.345);
-      let target=hold?(ready&&ball?rel(ball):V(.02,-.25,-.62)):fromEye(-.227,.103,-.505);
-      if(hold)target.add(V(.006,.058,.018));
-      if(support>0)target=V(-.32,-.58,-.34)
-      const pos=home.lerp(target,max(support,hold,point)).add(origin);
-      const axis=point?fromEye(.29,.87,-.48):V(.68,.5,-.6);
-      const hand=orientation(axis,point?fromEye(.23,.05,1):V(0,.11,1));
-      const elbow=V(-.319,-.535,.005).add(origin);
-      if(point)elbow.y+=point*.33;
-      body.left.update(pos,hand,elbow,.63*(1-hold));
+      const home=fromEye(-.37,-.62,-.345)
+      const hand=hold?pinch.clone():orientation(point?fromEye(.29,.87,-.48):V(.41,-.67,-.75),fromEye(.23,.05,1))
+      let pos=fromEye(-.227,.103,-.505).lerp(home,1-point).add(origin)
+      let open=.68
+      if(hold){
+        const away=1-hold
+        pos=(ball?V().copy(ball):origin.clone().add(V(.02,-.25,-.62))).add(padOffset)
+        // First separate from the feather edge, then open the curled fingers.
+        pos.add(V(-.364*away,.20*away-.48*away**2,.205*away))
+        open=.86*step(away,.068,.82)
+      }
+      if(support>0)pos=home.lerp(V(-.32,-.57,-.38),support).add(origin)
+      const elbow=V(-.361,-.527,-.10).add(origin);
+      if(point)elbow.y+=point*.27;
+      body.left.update(pos,hand,elbow,open,fromEye(-.21,-.27,.06).add(origin));
     }
   }
   return {update};

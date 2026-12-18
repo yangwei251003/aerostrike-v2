@@ -88,6 +88,13 @@ export class Remote {
    this.age+=dt;dt/=rate(this)
    this.time+=dt;this.elapsed+=dt
    if(this.predicted&&this.p.shot)this.p.shot.time=Math.min(-.024,this.p.shot.time+dt)
+   // Interpolate service hands and the falling cork on the same clock.
+   // Only the launch packet can advance the stroke past impact.
+   if(this.state==='serve'){
+     const shot=this.actors[this.server].shot
+     if(shot?.kind==='serve')shot.time=Math.min(0,this.elapsed-.236)
+     return
+   }
    if(this.state!=='flight'||!this.flight)return
    this.air=Math.min(this.flight.end,this.air+dt)
    this.ball=this.flight.at(this.air)

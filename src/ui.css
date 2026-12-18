@@ -156,6 +156,11 @@ section.hasBay{width:min(91vw,72rem);padding:1.62rem;--pad:1.62rem}
 #turntable{flex:1;min-height:20rem;position:relative}
 #turntable canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
 #turntable canvas:active{cursor:grabbing}
+.seekPose{display:flex;gap:.6rem;align-items:center;margin:0 1.18rem .68rem}
+.seekPose input{flex:1;min-width:0;accent-color:var(--lime);cursor:ew-resize}
+.seekPose output{font:600 .85rem var(--n);font-variant-numeric:tabular-nums;min-width:4.8em;text-align:right;color:#e4fcff}
+.seekPose button{border:1px solid #7390a665;background:#061624a6;color:var(--lime);font-size:.78rem;padding:.22rem .5rem;border-radius:.38rem}
+.seekPose button:hover{background:#2a5666}
 .orbit{display:flex;gap:.55rem;justify-content:center}
 .orbit button{background:#0311219c;border:1px solid #7390a665;border-radius:.52rem;min-height:2.4rem;padding:0 .88rem;font-size:.86rem}
 .orbit button:hover,.orbit .demo:hover{background:#2a5666}

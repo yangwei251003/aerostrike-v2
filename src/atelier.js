@@ -14,6 +14,13 @@ export const demos=[
  {name:'反手挑球',kind:'lift',x:.59,y:.62,z:.82,rise:1.02,back:true},
  {name:'网前扑球',kind:'kill',x:-.36,y:1.92,z:.71,rise:-.48},
  {name:'起跳杀球',kind:'jump',x:-.29,y:2.73,z:.48,rise:-.5},
- {name:'鱼跃救球',kind:'dive',x:-.39,y:.34,z:1.48,rise:.62}]
+ {name:'鱼跃救球',kind:'dive',x:-.39,y:.34,z:1.48,rise:.62},
+ {name:'正手长发',kind:'serve',x:-.08,y:1.1,z:.73,rise:1.18},
+ {name:'反手短发',kind:'serve',x:-.08,y:1.1,z:.73,rise:.28,back:true},
+ {name:'正手高远',kind:'clear',x:-.42,y:2.46,z:.52,rise:1.04},
+ {name:'后场劈吊',kind:'drop',x:-.44,y:2.31,z:.54,rise:-.19},
+ {name:'正手杀球',kind:'smash',x:-.32,y:2.49,z:.52,rise:-.52},
+ {name:'反手挡杀',kind:'block',x:.52,y:.77,z:.86,rise:.52,back:true},
+ {name:'网前轻搓',kind:'net',x:-.46,y:1.31,z:.92,rise:.27}]
 export const swatch=n=>'#'+n.toString(16).padStart(6,'0')
 export const artIndex=(o,plain=false)=>o.player+12*o.main+(plain?0:4*(o.skin||0)+48*(o.suit||0))

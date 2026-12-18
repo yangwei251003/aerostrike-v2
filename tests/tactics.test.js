@@ -154,3 +154,28 @@ test('An off-balance special retains the meter and never starts the shared cinem
  until(m,()=>m.rally===2)
  assert.equal(m.special,null);assert.equal(m.p.focus,100);assert.equal(m.slow,0)
 })
+
+test('Online serve presentation · interpolate both wrists with the cork and wait for launch',()=>{
+ for(const i of [0,1])for(const action of ['long','touch']){
+  const m=room(i)
+  assert.ok(m.press(action,0,i))
+  ticks(m,5)
+  for(const seat of [0,1]){
+    const client=new Remote(()=>{})
+    client.apply(perspective(m,seat,true))
+    const shot=client.actors[client.server].shot
+    const before=shot.time
+    client.advance(.016)
+    assert.ok(Math.abs(shot.time-before-.016)<1e-8)
+    assert.equal(shot.back,action==='touch')
+    ticks(m,10)
+  }
+  until(m,()=>m.state==='serve'&&m.elapsed>.215)
+  const client=new Remote(()=>{})
+  client.apply(perspective(m,0,true))
+  client.advance(.042)
+  assert.equal(client.state,'serve')
+  assert.equal(client.actors[client.server].shot.time,0)
+  assert.equal(client.rally,0)
+ }
+})

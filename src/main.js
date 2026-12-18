@@ -138,7 +138,8 @@ function modal(p){
      (game.history.length?row('各局比分',game.history.map(z=>z.join('–')).join('　')):'')+
      (game.opts.mode==='predict'?row('预测星数',game.fmt.stars.join('　:　')):'')+
      grid([[s.best,'最长相持'],[s.speed,'最高 km/h'],[s.smash,'杀球'],[s.hits,'回球'],[Math.round(s.perfect/Math.max(1,s.hits)*100)+'%','精准率'],[s.errors,'失误']])+
-     afterAction(game)+'<p>'+safe(pointReason(game.result.reason,game.result.pointWinner??game.result.w))+'　'+advice+'</p>'+
+     afterAction(game)+'<p>最后一分　'+safe(pointReason(game.result.reason,game.result.pointWinner??game.result.w))+
+     '<br>'+(game.log.some(x=>x.w===1)?'最近失分建议':'练习建议')+'　'+advice+'</p>'+
      (online?(room?primary('again',room.again[seat]?'等待对方同意…':room.again[1-seat]?'同意再战':'邀请再战')+(room.again.some(Boolean)?btn('decline','取消再战'):''):btn('online','重新连接')):
       tour&&win&&stage<3?primary('advance','下一站 · '+players[stage+1].name):tour&&win?primary('t0','再战巡回赛'):primary('reset','再来一场'))+
      (game.log.length&&game.opts.mode!=='coop'?btn('analysis','逐分复盘'):'')+(film?.available?btn('playback','慢放最近几拍'):'')+(!online?btn('retryLesson','练这一拍')+btn('reselect','换人再战'):'')+btn('home','返回主菜单')

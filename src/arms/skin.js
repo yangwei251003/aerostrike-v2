@@ -95,7 +95,7 @@ function variable(table,t){
 }
 function forearm(material,isBand){
   // Broad brachioradialis, flexors, and the subcutaneous ridge of the ulna.
-  const radial=48,N=isBand?46:64;
+  const radial=48,N=isBand?46:64,extra=isBand?0:16;
   const radius=[[0,.021],[.027,.023],[.126,.025],[.28,.030],[.45,.036],[.63,.046],[.76,.047],[.9,.042],[1,.037]];
   const wide=[[0,.027],[.015,.031],[.105,.032],[.26,.034],[.45,.041],[.62,.045],[.75,.0465],[.925,.041],[1,.04]];
   const g=new T.BufferGeometry(),pos=[],col=[],uv=[],index=[];
@@ -123,10 +123,22 @@ function forearm(material,isBand){
       pos.push((rA+detail)*cos(a)+.005*sin(PI*t),(rB+detail)*sin(a),t);
       col.push(tint.r,tint.g,tint.b);
       uv.push(j/radial*(isBand?3.6:4.),t*(isBand?6.5:5.3));
-      if(j<radial&&i<N){
+      if(j<radial&&i<N+extra){
         let a=i*(radial+1)+j,b=a+radial+1;
         index.push(a,a+1,b,a+1,b+1,b);
       }
+    }
+  }
+  // Continue the forearm rings through the elbow as one manifold. The
+  // last rings are steered to the shoulder by bend() below.
+  for(let i=1;i<=extra;i++){
+    const k=i/extra,c=skinColor(.985,.14,.12)
+    for(let j=0;j<=radial;j++){
+      const a=j/radial*2*PI,n=(N+i)*(radial+1)+j
+      pos.push(.04*cos(a),.04*sin(a),1+k)
+      uv.push(j/radial*4,5.3+4*k)
+      col.push(c.r,c.g,c.b)
+      if(j<radial&&i<extra)index.push(n,n+1,n+radial+1,n+1,n+radial+2,n+radial+1)
     }
   }
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -142,6 +154,37 @@ function forearm(material,isBand){
   }
   const result=new T.Mesh(g,material);
   result.name=isBand?'Woven compression cuff':'Forearm';
+  if(!isBand){
+    const axis=V(0,0,1),dir=V(),hub=V(),across=V(),normal=V()
+    const bendQ=new T.Quaternion(),stride=radial+1,points=g.attributes.position
+    const rim=Array.from({length:stride},(_,j)=>V(cos(j/radial*2*PI),sin(j/radial*2*PI),0))
+    result.frustumCulled=false
+    result.bend=(upper,length)=>{
+      const span=upper.length(),radius=min(span*.33,.073)
+      dir.copy(upper).normalize()
+      const turn=new T.Quaternion().setFromUnitVectors(axis,dir)
+      // Fillet from the extensor surface to the upper arm, keeping both
+      // end tangents. In the contact pose the elbow stays behind the grip.
+      for(let i=-10;i<=extra;i++){
+        const u=min(1,(i+10)/20),f=max(0,(i-10)/(extra-10))
+        const t=i<10?u*u*(3-2*u):1
+        const start=.172*length
+        hub.set(0,0,length-start*(1-u)**2).addScaledVector(dir,radius*u*u+(span-radius)*f)
+        bendQ.identity().slerp(turn,t)
+        const r=.039+.014*sin(f*1.83)+.005*(1-u)
+        const first=(N+i)*stride
+        for(let j=0;j<=radial;j++){
+          across.copy(rim[j]).applyQuaternion(bendQ)
+          normal.copy(across).addScaledVector(dir,-.062*f)
+          const blend=smooth(-10,-3,i)
+          const n=first+j
+          points.setXYZ(n,hub.x+across.x*r+.002*(1-blend),hub.y+across.y*r,(hub.z+across.z*r)/length)
+          if(i>-10)normals.setXYZ(n,normal.x,normal.y,normal.z*length)
+        }
+      }
+      points.needsUpdate=normals.needsUpdate=true
+    }
+  }
   return result;
 }
 export function makePlayer(scene){
@@ -152,25 +195,36 @@ export function makePlayer(scene){
     const hand=sculpt(R,mat);
     const bone=new T.Group(),arm=forearm(mat,false),band=forearm(cloth,true);
     bone.add(arm,band);
+    const longitudinal=(R?V(.391,-.21,.897):V(0,-1,.079)).normalize()
+    const delta=new T.Quaternion(),inverse=new T.Quaternion(),fromElbow=V()
+
     scene.add(hand,bone);
     const wrist=R?V(.039,-.015,.059):V(-.012,-.139,.009);
     const up=new T.Vector3(),x=V(),y=V(),z=V(),basis=new T.Matrix4();
-    const update=(p,rotation,elbow,finger)=>{
+    const update=(p,rotation,elbow,finger,shoulder)=>{
       hand.position.copy(p);
       hand.quaternion.copy(rotation);
       hand.morphTargetInfluences[0]=finger;
       bone.position.copy(wrist).applyQuaternion(rotation).add(p);
-      z.subVectors(elbow,bone.position);
-      const length=z.length();
-      z.normalize();
+      // Limit ulnar/radial deviation at the actual wrist seam. A fixed
+      // elbow target used to force a right-angle kink at the handle.
+      z.copy(longitudinal).applyQuaternion(rotation);
+      const guide=fromElbow.subVectors(elbow,bone.position).normalize()
+      const angle=z.angleTo(guide)
+      if(angle>.0001)z.applyQuaternion(delta.identity().slerp(
+        inverse.setFromUnitVectors(z,guide),min(1,.32/angle)))
+      const length=.302;
       up.set(R?0:1,R?1:0,0).applyQuaternion(rotation);
       x.crossVectors(up,z);
       if(x.lengthSq()<.005)x.crossVectors(V(0,0,1),z);
       x.normalize();y.crossVectors(z,x);
       basis.makeBasis(x,y,z);
       bone.quaternion.setFromRotationMatrix(basis);
-      arm.scale.z=max(.26,length);
-      band.scale.z=.322;
+      arm.scale.z=length;
+      band.scale.z=.276;
+      fromElbow.subVectors(shoulder,bone.position).applyQuaternion(inverse.copy(bone.quaternion).invert())
+      fromElbow.z-=length
+      arm.bend(fromElbow,length)
     };
     return {hand,bone,update};
   }

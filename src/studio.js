@@ -2,6 +2,7 @@ import * as T from 'three'
 import {builder} from './rival/mesh.js'
 import {racket} from './rival/racket.js'
 import {createRival} from './rival.js'
+import {presentedBall,restAxis} from './arms.js'
 import {makeBird,fabric} from './view.js'
 import {makeImpact} from './impact.js'
 import {clamp} from './flight.js'
@@ -44,7 +45,7 @@ function createStudio(cloth){
  const shadow=new T.Mesh(new T.CircleGeometry(.52,40),new T.MeshBasicMaterial({color:0x030c19,transparent:true,opacity:.56}))
  shadow.rotation.x=-Math.PI/2;shadow.scale.y=.45;shadow.position.y=.005;pod.add(shadow)
  let mode,look,sfx,id=0,spin=false,yaw,pitch,zoom,pointer,lastX,lastY,rad,centre=V(0,0,0),clock=0,action=-1,prev=0,batKey=-1,contacted=false
- let demo=0
+ let demo=0,paused=false,seek,timeLabel
  function setupBat(){
    const index=look.main*4+look.skin
    if(index===batKey)return
@@ -66,7 +67,7 @@ function createStudio(cloth){
     stop()
     mode=tab;look={...opt};sfx=hit
     if(!same){home();spin=false}
-    action=-1;demo=0;shuttles.position.set(0,0,0)
+    action=-1;demo=0;centre.z=0;shuttles.position.set(0,0,0)
     team.visible=pod.visible=mode==='suit'
     bat.visible=mode==='skin'||mode==='fx'
     shuttles.visible=mode==='bird'||mode==='fx'
@@ -75,52 +76,73 @@ function createStudio(cloth){
     bird.paint(look.bird)
     rad=mode==='suit'?3.74:mode==='skin'?1.35:mode==='fx'?1.31:.172
     centre.set(0,mode==='suit'?.91:mode==='fx'?.068:0,0)
+    paused=false
+    seek=slot.parentElement.querySelector('.seekPose input')
+    timeLabel=slot.parentElement.querySelector('.seekPose output')
+    if(seek)seek.oninput=()=>poseAt(Number(seek.value))
     slot.replaceChildren(canvas)
     prev=performance.now()
     if(mode==='fx')action=0
     frame(prev)
  }
+ function poseAt(ms){
+   paused=true;spin=false;contacted=true;action=.54+ms/1000;fx.hide()
+ }
  function run(a){
+   if(a==='hit'&&mode==='suit')poseAt(0)
    if(a==='next'&&mode==='suit'){
      demo=(demo+1)%demos.length
      canvas.closest('.bay').querySelector('.pickDemo b').textContent=demos[demo].name
      a='play'
    }
-   if(a==='play'){action=0;contacted=false;spin=false;fx.hide()}
+   if(a==='play'){paused=false;action=0;contacted=false;spin=false;fx.hide()}
    if(a==='spin')spin=!spin
-   if(a==='reset'){home();action=-1;spin=false;fx.hide()}
+   if(a==='reset'){paused=false;home();action=-1;spin=false;fx.hide()}
    if(a==='in'||a==='out')zoom=clamp(zoom*(a==='in'?1.22:1/1.22),.77,2.7)
  }
  function frame(now){
     if(!canvas.isConnected){stop();return}
-    const dt=clamp((now-prev)/1000,0,.06);prev=now;clock+=dt
+    const dt=clamp((now-prev)/1000,0,.06);prev=now;if(!paused)clock+=dt
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(1.65,devicePixelRatio)
     if(!w||!h){id=requestAnimationFrame(frame);return}
     const W=Math.round(w*dpr),H=Math.round(h*dpr)
     if(canvas.width!==W||canvas.height!==H){renderer.setSize(W,H,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
     if(spin)yaw+=dt*.67
     const demoShot=demos[demo],model=mode==='suit'
-    if(action>=0){
+    if(action>=0&&!paused){
        if(action===0)contacted=false
        action+=dt*(model?.65:1)
        if(action>(model?1.73:1.45))action=-1
     }
     const u=action<0?-1:action-.54,swing=u>=-.40&&u<.63,arc=swing?Math.sin(Math.PI*clamp((u+.36)/.99)):0
-    const adjust=model&&demoShot.kind==='jump'?clamp((u+.54)/.32)*clamp((.7-u)/.44):0
-    const dist=(rad+adjust*1.28)*Math.max(1,(mode==='bird'?.94:.69)/camera.aspect)/zoom
-    if(model)centre.y=.91+adjust*.38
+    const overhead=['jump','clear','smash','drop'].includes(demoShot.kind)
+    const adjust=model&&overhead?clamp((u+.54)/.32)*clamp((.7-u)/.44):0
+    if(model&&seek){
+      const ms=Math.round(u*200)*5
+      seek.value=clamp(ms,-400,1030)
+      timeLabel.value=action<0?'准备':ms===0?'触球':(ms>0?'+':'')+ms+' ms'
+    }
+    const floorReach=model&&demoShot.kind==='dive'?clamp((u+.37)/.26)*clamp((1.05-u)/.40):0
+    const dist=(rad+adjust*1.28+floorReach*.93)*Math.max(1,(mode==='bird'?.94:.69)/camera.aspect)/zoom
+    if(model)centre.set(0,.91+adjust*.38-floorReach*.24,floorReach*.52)
     camera.position.setFromSphericalCoords(dist,Math.PI/2-pitch,yaw).add(centre);camera.lookAt(centre)
     if(model){
        const {x,y,z,kind,back,rise}=demoShot,contact=V(x,y,z)
        const dive=kind==='dive',jump=kind==='jump'?.38*clamp(1-((u-.015)/.195)**2):0
        const fall=dive?clamp((u+.18)/.26)*clamp((1.02-u)/.55):0
-       const shot=u>=-.4&&u<(dive?1.02:.6)?{kind,contact,time:u,back:!!back}:null
+       const serve=kind==='serve',ready=serve&&u<-.236
+       const shot=u>=(serve?-.236:-.4)&&u<(dive?1.02:.6)?{kind,contact,time:u,back:!!back}:null
        shuttles.visible=u>-.41&&u<.28
        bird.obj.position.set(0,0,0)
        const travel=u<=0?-u*6:Math.log1p(u*11)*1.35
        shuttles.position.copy(contact).add(V(.04*travel,(u<0?.42:rise)*travel-2.7*u*u,travel))
        shuttles.quaternion.setFromUnitVectors(V(0,1,0),V(0,u<0?.42:-rise,u<0?1:-1).normalize())
-       athlete.update({dt,t:clock,x:0,z:0,jump,fall,energy:1,ball:shuttles.visible?shuttles.position:V(-.48,1.5,2),shot,vx:0,vz:0})
+       if(serve&&u<=0){
+         shuttles.visible=action>=0
+         shuttles.position.copy(presentedBall({x:0,z:0},clock,1,Math.max(0,u+.236)))
+         shuttles.quaternion.setFromUnitVectors(V(0,1,0),restAxis.clone().multiply(V(-1,1,-1)))
+       }
+       athlete.update({dt,t:clock,x:0,z:0,jump,fall,energy:1,ready:ready&&action>=0,reset:paused,ball:shuttles.visible?shuttles.position:V(-.48,1.5,2),shot,vx:0,vz:0})
        if(u>=0&&!contacted)fx.fire(contact,look.fx,kind==='jump'?1:.62,1.1)
     }
     if(bat.visible){

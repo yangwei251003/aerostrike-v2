@@ -1,5 +1,26 @@
 # 设计、来源与验证
 
+## 2.2 动作取材与验证
+
+先读[世界羽联 Shuttle Time 教师手册，第 5 至 7 模块](https://www.badminton.org.au/wp-content/uploads/2022/11/1.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf)，分别核对 V 形握拍、反手拇指参与、前场跨步、后场侧身和非持拍臂的作用。再用以下公开演示确定动作先后。时间是视频播放位置，慢放片段不能直接当作真实用时。
+
+| 参考片段 | 观察与实现 |
+|---|---|
+| [BWF 教练课程的正手长发](https://www.bilibili.com/video/BV1qt411B7DM/?p=3)，50 至 54 秒 | 先侧身、移重心，持球手伸出，松手后球下落，持拍手从身侧加速并向前上方随挥 |
+| [BWF 教练课程的反手网前发球](https://www.bilibili.com/video/BV1qt411B7DM/?p=4)，43 至 45 秒及 66 秒附近 | 前置、短引拍、小幅推送。与长发共用待发姿势，输入后区分弧线 |
+| [Badminton Insight 反手发球图解](https://badminton-insight.com/how-to-do-a-backhand-flick-serve-in-badminton/) 和[握拍与手腕图解](https://badminton-insight.com/how-to-use-your-wrist-in-badminton/) | 以拇指和食指接触羽裙边缘，握柄时手腕延续前臂方向，手指放松到收紧 |
+| [Badminton Insight 头顶剪式杀球视频](https://www.bilibili.com/video/BV1Twq6YsE8P/) 45、77、92 秒和 149.7 至 152.65 秒及[分解图](https://badminton-insight.com/learn-the-scissor-kick-footwork-in-badminton/) | 方向性分腿、支点转身、持拍腿蹬离、空中换腿和落地。结合[不同杀球的使用场景](https://badminton-insight.com/the-5-types-of-smashes-in-badminton/)，本作起跳动作用剪式跳转，不把所有下压都演成跳杀 |
+
+实战对照选自 [TrackNet-Badminton 的视频样本，固定在 4c88a65](https://github.com/AI-Dev-Learning/TrackNet-Badminton/tree/4c88a65b25e45777eef1ed3f920eb085c515b047)。分别读了 professional_match/video 下的 1_02_01.mp4、1_06_06.mp4 和 demo/video 下的 1_03_04.mp4。共 492 帧，约 29.97 帧每秒。在本机用 [OpenCV Zoo 的 MediaPipe 人体姿态估计模型](https://github.com/opencv/opencv_zoo/tree/main/models/pose_estimation_mediapipe) 读取近端球员的二维肩、肘、腕、髋、膝、踝位置。490 帧人体置信值超过 0.6，这个数只表示检出情况。遮挡时手指和单个关节仍有误差。
+
+- 第一段第 48 至 80 帧观察跨步、低位触球与回位，第 112 至 144 帧观察非持拍臂上举、转髋和落地缓冲。
+- 第二段第 48 至 104 帧核对持拍侧跨步、反侧手臂后伸与回收。
+- 第三段第 34 至 76 帧核对分腿、肘部准备、击球伸展、屈膝吸收与重新站稳。
+
+游戏用原创角色的关节约束、关键姿势和轨迹插值重新实现，受可操作窗口和视野影响，部分引拍时间有压缩。没有将二维图像当作精确三维动捕数据。比赛片段、教学画面、识别模型及人物特征均不随游戏分发。
+
+本轮重新检查了[开源游戏目录](https://github.com/bobeff/open-source-games)及 [Blobby Volley 2 的 DuelMatch.cpp，版本 c28c5fa](https://github.com/danielknobe/blobbyvolley2/blob/c28c5fa87872b7592f34f5f86196e93d127b6cf9/src/DuelMatch.cpp#L77)。参考每步推进输入、规则和事件的顺序。凌空独立实现 144 Hz 逻辑、击球窗口和两端共用时钟，并用双端事件和落地判定交叉检验。未引入该项目的代码或素材。
+
 ## 2.1 视觉与体力
 
 封面选用网前拦截，按握柄、虎口与食指位置、挥拍方向检查画面。V 形握拍的参考见 [BWF 一级教练手册](https://www.badminton-israel.co.il/newsNdata/General/CoachEducationBWF/BWF_Coach_Manual_Level_1.pdf#page=107)。原创生成图和三维角色未使用赛事选手肖像。
