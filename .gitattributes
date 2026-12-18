@@ -1,0 +1,10 @@
+* text=auto
+*.js text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+index.html -text
+*.png binary
+*.ttf binary
+*.mp3 binary
+*.wav binary

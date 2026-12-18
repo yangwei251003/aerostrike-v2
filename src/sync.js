@@ -1,0 +1,100 @@
+import {fly,clamp} from './flight.js'
+import {players,side,hand,stroke} from './rules.js'
+import {target} from './game.js'
+export const protocol=2
+function vec(v,s){
+ if(!v)return null
+ const p={x:s*v.x,y:v.y,z:s*v.z}
+ if(v.vx!==undefined)Object.assign(p,{vx:v.vx*s,vy:v.vy,vz:v.vz*s})
+ if(v.t!==undefined)p.t=v.t
+ return p
+}
+export function perspective(m,i,full=false){
+ const s=side(i),pair=a=>[a[i],a[1-i]]
+ const actors=pair(m.actors).map(b=>({...b,...vec(b,s),shot:b.shot?{...b.shot,contact:vec(b.shot.contact,s)}:null}))
+ const {state,round,elapsed,frame,attempt,time,air,rally,side:parity,ends,need,failed}=m
+ const {guess,answer,left,stars,tiles,transfers,chain,change,attacks,last}=m.fmt
+ const own=m.state==='serve'?m.server===i:m.turn===i,coop=m.opts.mode==='coop'
+ actors[1].energy=Math.round(actors[1].energy*10)/10
+ const response={
+   time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
+   opts:{mode:m.opts.mode,assist:true,online:true,goal:m.opts.goal,level:0},
+   ball:vec(m.ball,s),actors,score:coop?m.score.slice():pair(m.score),games:pair(m.games),history:m.history.map(pair),stats:m.totals[i],
+   pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
+   fmt:{left:pair(left),stars:pair(stars),tiles:tiles.map(v=>v<0?v:v^i),guess:m.server!==i?guess:0,transfers:pair(transfers),chain,change,attacks,last},
+   plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z}:null,
+   result:m.result?{...m.result,w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
+   decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:.4
+ }
+ if(m.state==='over')response.log=review(m,i)
+ if(full&&m.flight){
+  const [c,t,...rest]=m.params;response.path=[vec(c,s),vec(t,s),...rest]
+ }
+ return response
+}
+export function review(m,i){
+ const pair=a=>[a[i],a[1-i]]
+ return m.log.map(x=>({set:x.set,round:x.round,w:x.w^i,reason:i?x.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜'):x.reason,score:pair(x.score),rackets:pair(x.rackets),energy:pair(x.energy),late:!i&&x.late}))
+}
+export function eventFor([name,p],i){
+ const s=side(i)
+ if(name==='hit')return [name,{...p,side:p.side^i,c:vec(p.c,s)}]
+ if(name==='ready')return [name,p^i]
+ if(name==='point'||name==='over')return [name,{...p,w:p.w^i,win:p.w===i}]
+ if(name==='land'||name==='net')return [name,vec(p,s)]
+ if(name==='step')return [name,{...p,i:p.i^i,b:{x:p.b.x*s}}]
+ if(name==='pass')return [name,{...p,i:p.i^i,x:p.x*s}]
+ if(name==='swing')return [name,{...p,i:p.i^i}]
+ return [name,p]
+}
+export class Remote {
+ constructor(send){this.send=send;this.keys={};this.aim={x:0,y:0};this.charge=0;this.speed=1;this.frame=-1;this.log=[]}
+ apply(data){
+   if(data.frame<this.frame)return false
+   const v=this.predicted
+   if(v&&(v.attempt!==data.attempt||v.rally!==data.rally||data.ack>=v.seq||data.decision||data.failed||data.state==='point'))this.predicted=null
+   if(this.predicted)data.actors[0].shot={...v.shot,time:Math.min(-.024,v.shot.time+data.time-v.at)}
+   const old=this.actors
+   if(data.path)this.flight=fly(...data.path)
+   if(data.state==='ready'||data.state==='serve')this.flight=null
+   if(old&&this.attempt===data.attempt&&this.state==='flight'&&data.state==='flight'){
+     for(let j=0;j<2;j++){
+       const b=data.actors[j],a=old[j]
+       if(Math.hypot(a.x-b.x,a.z-b.z)<.35){b.x=a.x*.24+b.x*.76;b.z=a.z*.24+b.z*.76}
+     }
+   }
+   Object.assign(this,data)
+   ;[this.p,this.a]=this.actors;this.ai=players[this.a.player];this.age=0
+   return true
+ }
+ advance(dt){
+   if(this.age>.06)return
+   this.age+=dt;this.time+=dt;this.elapsed+=dt
+   if(this.predicted&&this.p.shot)this.p.shot.time=Math.min(-.024,this.p.shot.time+dt)
+   if(this.state!=='flight'||!this.flight)return
+   this.air=Math.min(this.flight.end,this.air+dt)
+   this.ball=this.flight.at(this.air)
+   for(const a of this.actors){a.x+=a.vx*dt;a.z+=a.vz*dt;if(a.shot&&!(a===this.p&&this.predicted))a.shot.time+=dt}
+ }
+ get incoming(){return this.state==='flight'&&this.hitter===1}
+ get eta(){return this.plan?this.plan.c.t-this.air:10}
+ aimFor(action,serve){return target(action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
+ press(action){
+   if(this.predicted||this.decision)return
+   const serve=this.state==='ready'&&!this.server&&!this.lockout
+   if(!serve&&(!this.incoming||this.failed||this.eta>this.window||this.eta<-.085))return
+   if(serve&&!['long','touch','attack'].includes(action))return
+   const c=serve?{x:this.p.x+.08,y:1.1,z:this.p.z-.73}:this.plan.c
+   const dx=c.x-this.p.x,dz=this.p.z-c.z,d=Math.hypot(dx,dz)
+   const kind=serve?'serve':stroke(action,c,{eta:this.eta,energy:this.p.energy*100,d,depth:this.p.z,forward:dz>0,fit:d<=1.04})
+   const seq=this.send('hit',{action,aim:this.aim})
+   if(!kind||!seq||this.p.cool>0)return
+   // Visual wind-up only. No speculative impact, scoring, stamina or audio.
+   const shot={kind,contact:c,time:serve?-.236:-Math.max(.06,this.eta),back:serve?action==='touch':hand(dx,c.y,this.flipped)}
+   this.p.shot={...shot};this.predicted={seq,at:this.time,rally:this.rally,attempt:this.attempt,shot}
+ }
+ flip(){this.send('flip')}
+ swap(){this.send('swap')}
+ confirmBreak(){this.send('confirm')}
+ call(_,v){this.send('call',{v})}
+}

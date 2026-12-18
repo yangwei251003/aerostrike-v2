@@ -1,0 +1,379 @@
+import {fly,clamp,step} from './flight.js'
+import {players,shots,side,actor,resetActor,kit,legalKit,attributes,stroke,redirect,lane,hand,reach,cost,maxVel,baseType,edge,newStats,chooseContact,move,seedRng} from './rules.js'
+import {newFormat,prepare,recordHit,settle,feed} from './formats.js'
+export * from './rules.js'
+const {abs,hypot}=Math
+const priority=['dive','jump','drive','attack','touch','long']
+const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+export function target(action,aim,i=0,serve=false,parity=1,kind=''){
+ const s=side(i),x=aim.x,y=aim.y,short=action==='touch'||['block','dive','net','drop'].includes(kind)
+ let z=short?1.66-y*.98:kind==='kill'?2.65-y*1.35:action==='long'||kind==='lift'?5.44-y*1.03:4.65-y*1.66
+ if(serve)return {x:s*(-parity*1.22+x*1.06),y:0,z:-s*(short?2.53-y*.35:5.62-y*.74)}
+ return {x:s*x*2.43,y:0,z:-s*z}
+}
+export class Match{
+ constructor(opts={},emit=()=>{},random){
+   this.opts={level:0,goal:5,mode:'single',assist:true,feed:0,seed:Math.floor(Math.random()*2**32),...opts}
+   const o=this.opts
+   this.random=random||seedRng(o.seed);this.emit=emit
+   this.need=['standard','tour'].includes(o.mode)?2:1
+   if(this.need===2||o.mode==='zones')o.goal=15
+   this.drill=o.mode==='drill';this.training=['drill','week','learn'].includes(o.mode)
+   this.speed=this.training?.8:1
+   this.first=o.first??(this.need===2||o.online?+(this.random()<.5):0)
+   this.server=this.first;this.time=0;this.round=0;this.score=[0,0];this.games=[0,0];this.history=[];this.ends=0;this.mid=false
+   this.actors=[0,1].map(i=>actor(legalKit(o.kits?.[i])?o.kits[i]:kit(i?(o.rival??o.level):0)))
+   ;[this.p,this.a]=this.actors;this.ai=players[this.a.player]
+   this.aims=[{x:0,y:0},{x:0,y:0}];this.inputs=[{},{}]
+   this.totals=[newStats(),newStats()];this.stats=this.totals[0]
+   this.fmt=newFormat();this.log=[];this.events=[];this.attempt=0;this.frame=0;this.ready()
+ }
+ get keys(){return this.inputs[0]} set keys(v){this.inputs[0]=v}
+ get aim(){return this.aims[0]} set aim(v){this.aims[0]=v}
+ get eta(){return this.plan?this.plan.c.t-this.air:10}
+ get incoming(){return this.state==='flight'&&this.hitter===1}
+ get power(){return this.decision?clamp((this.time-this.decision.pressed)/.32):0}
+ get window(){return .40}
+ get pointTime(){return this.opts.mode==='learn'&&this.opts.feed===5?3:this.result?.final?1.45:this.result?.gameOver?20:this.drill?.82:this.training&&!(this.opts.mode==='learn'&&this.opts.feed===5)?1.35:3}
+ get turn(){return this.state==='ready'?this.server:1-this.hitter}
+ get lockout(){return this.opts.mode==='predict'&&this.round<6&&this.elapsed<3}
+ bot(i){return this.opts.bots||(!this.opts.online&&i===1)}
+ service(i){const b=this.actors[i];return {x:b.x+side(i)*.08,y:1.1,z:b.z-side(i)*.73}}
+ ready(retry=false){
+   this.requests=[];this.attempt++;this.state='ready';this.elapsed=this.air=this.rally=this.charge=0
+   this.plan=this.flight=this.decision=this.result=null;this.failed=false
+   this.switches=[false,false];this.confirm=[false,false];this.flips=[false,false]
+   this.aiAt=null;this.fmt.lastHit=null;this.late=false;this.passed=false
+   if(!retry)this.roundSeed=this.random()*4294967296>>>0
+   this.random=seedRng(this.roundSeed);prepare(this)
+   this.side=this.score[this.server]%2?-1:1
+   for(let i=0;i<2;i++){
+     const own=this.server===i,s=side(i),b=this.actors[i]
+     resetActor(b,this.training||this.opts.mode==='duel'?0:s*this.side*(own?.49:.93),s*(own?2.96:3.65))
+     if(this.training||this.opts.mode==='duel')b.energy=1
+   }
+   if(this.opts.mode==='learn'&&this.opts.feed===4)this.p.z=2.25
+   this.hitter=this.server;this.ball=this.service(this.server)
+   this.feeding=this.training||this.opts.mode==='duel'
+   if(this.feeding){
+     const d=this.delivery=feed(this),s=side(this.server),b=this.actors[this.server]
+     b.x=d.c.x-s*.28;b.z=d.c.z+s*.50
+     this.ball=this.toss(0)
+   }
+   this.checkpoint=structuredClone({actors:this.actors,totals:this.totals,fmt:this.fmt,event:this.events.length})
+   this.emit('ready',this.server)
+ }
+ toss(t){
+   const {c}=this.delivery,b=this.actors[this.server]
+   const p=clamp((t-.21)/.65)
+   return {x:b.x+(c.x-b.x)*p,y:1.25+(c.y-1.25)*p+1.97*p*(1-p),z:c.z}
+ }
+ rollback(){
+   if(!['flight','ready','serve'].includes(this.state))return
+   const c=structuredClone(this.checkpoint)
+   this.actors=c.actors;[this.p,this.a]=c.actors;this.fmt=c.fmt;this.totals=c.totals;this.stats=c.totals[0];this.events.length=c.event
+   this.ready(true)
+ }
+ swap(i){
+   if(this.state!=='point'||this.result.final&&!(this.opts.mode==='learn'&&this.opts.feed===5)||this.elapsed>=this.pointTime||this.confirm[i]||(!this.result.gameOver&&!this.actors[i].swaps))return false
+   this.switches[i]=!this.switches[i];return true
+ }
+ confirmBreak(i){
+   if(!this.training&&this.state==='point'&&this.result.gameOver&&!this.result.final)this.confirm[i]=true
+ }
+ call(i,v){
+   if(this.opts.mode==='predict'&&this.state==='ready'&&this.lockout&&i!==this.server&&this.fmt.left[i]>0&&[0,1,2].includes(v))this.fmt.guess=v
+ }
+ flip(i=0){
+   if(this.state!=='flight'||this.hitter===i||this.eta<=.08)return
+   this.flips[i]=!this.flips[i]
+   if(this.decision)this.grip(i,this.decision,this.plan.c)
+   if(!i)this.emit('hint',this.flips[i]?'切换握法 · 追身球':'自动选面')
+ }
+ aimFor(action,serve=false){return target(action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
+ grip(i,d,c){
+   const b=this.actors[i],s=side(i),dx=(c.x-b.x)*s
+   d.switched=this.flips[i]&&abs(dx)<=.25
+   b.shot.back=hand(dx,c.y,d.switched)
+ }
+ request(action,charge=0,i=0,lag=0,reject=()=>{}){
+   if(!priority.includes(action)||this.turn!==i||this.requests.some(a=>a.action===action)){reject('duplicate');return}
+   this.requests.push({action,charge,i,lag,reject})
+ }
+ flush(){
+   if(!this.requests.length)return
+   const list=this.requests.splice(0).sort((a,b)=>priority.indexOf(a.action)-priority.indexOf(b.action))
+   let done=false
+   for(const r of list){
+     if(done){r.reject('simultaneous');continue}
+     done=this.press(r.action,r.charge,r.i,r.lag)
+     if(!done)r.reject('window')
+   }
+ }
+ press(action,charge=0,i=0,lag=0){
+   if(!['attack','touch','long','jump','drive','dive'].includes(action))return false
+   const b=this.actors[i],s=side(i)
+   if(this.state==='ready'&&this.server===i&&!this.lockout&&!this.training&&this.opts.mode!=='duel'){
+     if(['jump','drive','dive'].includes(action))return false
+     this.state='serve';this.elapsed=0
+     this.decision={action,kind:'serve',aim:{...this.aims[i]},pressed:this.time,diff:0}
+     this.wind(i,'serve',this.service(i),.236)
+     b.shot.back=action==='touch';b.energy=Math.max(0,b.energy-.01)
+     return true
+   }
+   if(this.state!=='flight'||this.hitter===i||this.decision||this.failed||b.cool>0)return false
+   let c=this.plan.c,eta=c.t-this.air
+   if(eta+lag>this.window+1e-6||eta<-.085-lag||this.air>=this.flight.end-.012)return false
+   if(eta<.012){c=this.flight.at(this.air+.012);eta=.012}
+   if(action==='jump'&&eta>=.18&&b.energy>=.25){
+     const peak=this.flight.frames.find(v=>v.y<=2.96&&v.y>=2.35&&v.t>=this.air+.18&&v.t<=c.t&&v.vy<=0&&v.z*s>1.4&&dist(v,b)<.79)
+     if(peak)c=peak
+   }
+   if(action==='dive'&&dist(c,b)>1.31&&c.y>.65){
+     c=this.flight.frames.find(v=>v.t>=c.t&&v.y<=.65&&v.y>=.12&&v.z*s>0&&dist(v,b)<=1.75)||c
+   }
+   eta=c.t-this.air
+   const distance=dist(b,c),forward=s*(b.z-c.z)
+   if(c.y<.12||s*c.z<=0||c.y>2.98)return false
+   const ctx={eta:eta+lag,energy:b.energy*100,forward:forward>0,d:distance,depth:abs(b.z),fit:distance<=reach(c.y)&&forward>=-.12&&forward<=1.22}
+   const kind=stroke(action,c,ctx)
+   if(!kind||kind!=='dive'&&c.y<.23||c.y>2.64&&kind!=='jump'){
+     if(i===0)this.emit('hint','超出触及范围')
+     return false
+   }
+   const aim={...this.aims[i]},diff=eta+lag-Math.min(.165,c.t*.59)
+   const boost=charge>=.999&&b.energy*100>=cost[kind]+2?1:0
+   this.plan.c=c;this.decision={action,kind,pressed:this.time,diff,aim,lane:lane(aim.x),boost,locked:eta<=.08}
+   this.wind(i,kind,c,eta);this.grip(i,this.decision,c)
+   b.energy=Math.max(0,b.energy-(cost[kind]+2*boost)/100)
+   return true
+ }
+ wind(i,kind,c,delay){
+   const b=this.actors[i]
+   b.shot={kind,time:-delay,contact:{x:c.x,y:c.y,z:c.z},back:false,sounded:false}
+   b.cool=delay+attributes(b,kind).recovery/1000
+ }
+ launch(i,c,kind,goal,q,serve=false,feeding=false){
+   const {opts:o,decision:d}=this,b=this.actors[i],j=1-i
+   const attr=attributes(b,kind),boost=d?.boost||0
+   const power=serve?.85:clamp(.78+.22*q+.04*boost,0,1.04)
+   const velocity=maxVel[kind]||58
+   const budget=serve?Infinity:Math.min(velocity,velocity*.94*power*attr.speed)
+   let risk=0
+   if(!serve&&!feeding){
+     const a=this.random()*Math.PI*2,r=(.06+.54*(1-q))*attr.spread*Math.sqrt(this.random())
+     goal.x+=side(i)*r*Math.cos(a);goal.z+=side(i)*r*Math.sin(a)
+     if(q<.73)risk=(.73-q)*this.random()*1.9
+   }
+   const params=[c,goal,baseType(kind),power,risk,budget]
+   const f=fly(...params),speed=Math.round(f.speed*3.6)
+   this.rally++
+   if(feeding&&o.mode==='duel')this.rally=0
+   const stat=this.totals[i]
+   for(const z of this.totals)z.best=Math.max(z.best,this.rally)
+   if(!serve&&!feeding){
+    stat.hits++;stat.perfect+=+(q>.89);stat.smash+=+['smash','jump'].includes(kind);stat.speed=Math.max(stat.speed,speed)
+   }
+   if(!feeding)recordHit(this,i,kind,f,d)
+   this.params=params;this.flight=f;this.ball=f.at(0);this.air=0;this.hitter=i;this.state='flight';this.elapsed=0
+   this.delay=this.bot(j)?[.22,.155,.105][o.level]+this.random()*[.07,.065,.06][o.level]:.058
+   this.plan=chooseContact(f,this.actors[j],j,.058)
+   if(feeding&&o.mode==='learn'&&o.feed===4)this.plan.c=f.frames.find(v=>v.t>f.crossing&&v.y<=.52)||this.plan.c
+   this.plan.ignore=f.net||edge(f);this.failed=false;this.passed=false
+   this.aiAt=Math.max(this.delay,this.plan.c.t-(.125+this.random()*.17))
+   this.flips=[false,false]
+   if(!this.actors[j].jump&&!this.actors[j].fall)this.actors[j].split=.09
+   this.events.push({tick:this.frame,attempt:this.attempt,i,kind:serve?'serve':kind,q,speed,goal:f.target,contact:{x:c.x,y:c.y,z:c.z},energy:b.energy,main:b.main,back:b.shot?.back,diff:d?.diff,changed:!!d?.changed})
+   if(!feeding)this.emit('hit',{side:i,kind:serve?'serve':kind,q,speed,c,boost,back:b.shot?.back,early:d?.diff>.064,diff:d?.diff,changed:d?.changed})
+   this.decision=null
+ }
+ resolve(i){
+   const d=this.decision
+   if(!d||this.failed)return
+   const c=this.plan.c,b=this.actors[i],dr=dist(b,c),ahead=(b.z-c.z)*side(i)
+   const dive=d.kind==='dive',r=dive?1.75:reach(c.y)
+   if(dr>r||ahead<-.12||!dive&&ahead>1.22){
+     this.failed=true;b.shot.missed=true
+     if(!i)this.emit('hint','距离不足 · 提前跑位')
+     return
+   }
+   if(this.opts.mode==='duel'&&this.fmt.attacks===3&&this.hitter===this.server){
+     this.emit('hit',{side:i,kind:d.kind,c,q:.65,speed:0,back:b.shot.back,diff:d.diff})
+     this.point(this.server,'三拍防守成功');return
+   }
+   const timing=clamp(1-Math.max(0,abs(d.diff)-.064)*(d.diff>0?3.5:5))
+   const q=clamp(.5*timing+.3*clamp((1-dr/r)/.3)+.2*clamp(1-hypot(b.vx,b.vz)/5.6))
+   const g=target(d.action,d.aim,i,false,this.side,d.kind)
+   this.launch(i,c,d.kind,g,q)
+ }
+
+ decide(i){
+   const c=this.plan?.c,{opts:o,actors,random:r}=this,b=actors[i],opp=actors[1-i]
+   const s=side(i),l=o.level
+   let action='long',aim={x:r()*.9-.45,y:r()*.85-.55}
+   if(this.state==='ready'){
+     if(r()<.5)action='touch'
+   }else if(o.mode==='coop'){
+     action=this.fmt.prev===2?'touch':'long';aim={x:0,y:.12}
+   }else if(this.drill){
+     action=o.feed===1?'touch':o.feed===2?'attack':'long'
+   }else{
+     const tight=dist(c,b)>1.04
+     const history=this.events.slice(-12).filter(e=>e.i===i).slice(-3)
+     const trend=history.reduce((n,e)=>n+Math.sign(e.goal.x),0)
+     const away=-Math.sign(s*(opp.x+.14*opp.vx)+r()-.5)||1
+     const shallow=abs(opp.z)>3.8,flat=c.y<1.94
+     const plan=o.fixed?0:b.player
+     if(c.y<.66&&dist(c,b)>1.31&&this.eta>=.18&&b.energy>=.3)action='dive'
+     else if(c.y>1.68&&abs(c.z)<1.4)action='attack'
+     else if(!tight&&c.y>=1.94&&r()<([.15,.32,.52][l]+(plan===2?.055:0)+(this.rally>9?.25:0)))action=c.y>=2.35&&this.eta>=.18&&b.energy>.3&&r()<.5?'jump':'attack'
+     else if(flat&&c.y>=.9&&r()<(plan===3?.43:.39))action='drive'
+     else if((shallow||r()<(plan===1?.41:.36))&&r()<.70)action='touch'
+     if(r()<[.16,.09,.04][l]){aim={x:r()-.5,y:r()};action='long'}
+     else {
+      const dir=abs(trend)===3?-s*Math.sign(trend):away
+      aim={x:dir*(.36+l*.11+r()*.38),y:action==='touch'?.22+r()*.32:-.76+r()*.84}
+     }
+     // A habitual centre clear leaves the attacker time for a steep angled reply.
+     if(this.rally>=6&&c.y>1.96&&!tight){
+       const last=this.events.slice(-6).filter(e=>e.i!==i)
+       if(last.length===3&&last.every(e=>Math.abs(e.goal.x)<.84&&Math.abs(e.goal.z)>4.2)){
+         action=r()<.74?'attack':'touch'
+         aim={x:away*(.88+.12*r()),y:action==='attack'?-.93+1.83*r():.74+.24*r()}
+       }
+     }
+   }
+   this.aims[i]=aim
+   this.press(action,0,i)
+ }
+ point(winner,why){
+   if(this.state!=='flight'&&this.state!=='ready')return false
+   const f=this.flight,net=!!f?.net,out=!!f&&!net&&edge(f)
+   const last=this.hitter,mode=this.opts.mode
+   let w=winner??(net||out?1-last:last)
+   if(net||out)this.totals[last].errors++
+   this.round++
+   const r=settle(this,w,why||(net?'下网':out?'出界':this.failed?'未能到位':'界内落地'))
+   const extra=r.gameOver&&!r.final&&!this.training
+   for(let i=0;i<2;i++){
+     const b=this.actors[i]
+     b.energy=Math.min(1,b.energy+.08)
+     if(!r.recovered)r.recovered=[]
+     r.recovered.push(b.energy)
+     if(extra)b.energy=Math.min(1,b.energy+.35)
+     if(this.bot(i)){
+       this.confirm[i]=true
+       if(!this.opts.fixed&&(b.swaps||extra)&&b.reserve===1&&this.events.slice(-8).filter(e=>e.i!==i&&e.kind==='drive').length>=2)this.switches[i]=true
+     }
+   }
+   this.log.push({seed:this.roundSeed,version:2,set:this.history.length+1-+(r.gameOver&&!this.training&&this.history.length>0),round:this.round,attempt:this.attempt,score:this.score.slice(),w:r.w,reason:r.reason,late:this.late,energy:this.actors.map(b=>b.energy),rackets:this.actors.map(b=>b.main),tick:this.frame})
+   this.result={...r,net,out,win:r.w===0}
+   this.server=mode==='predict'?1-this.server:this.training?1:r.w
+   this.state='point';this.elapsed=0;this.plan=null;this.decision=null
+   if(f&&!why)this.emit(net?'net':'land',this.ball)
+   this.emit('point',this.result)
+   return true
+ }
+ next(){
+   if(this.state!=='point')return
+   if(this.opts.mode==='learn'&&this.opts.feed===5){
+     const ok=this.switches[0]
+     this.fmt.detail.at(-1).ok=ok
+     this.fmt.completed+=+ok
+     this.score[+!ok]++
+     if(this.result.final)this.result.win=this.fmt.completed>=3
+   }
+   if(this.result.final){this.state='over';this.emit('over',this.result);return}
+   for(const [i,b] of this.actors.entries()){
+     if(this.switches[i]){
+       ;[b.main,b.reserve]=[b.reserve,b.main];b.swaps=0
+     }
+     if(this.result.gameOver||this.training)b.swaps=1
+   }
+   if(this.result.gameOver){this.score=[0,0];this.mid=false}
+   this.ready()
+ }
+ run(i){
+   const b=this.actors[i],s=side(i),k=this.inputs[i]
+   if(this.state!=='flight'&&this.state!=='point')return
+   const chase=i!==this.hitter,active=chase&&this.air>=this.delay&&(!this.plan?.ignore||this.decision)
+   const goal={x:0,z:s*3.46}
+   if(active&&this.plan){goal.x=this.plan.x;goal.z=this.plan.z}
+   else if(!chase&&this.flight){
+    goal.x=this.flight.target.x*.16
+    goal.z=s*(abs(this.flight.target.z)<2.1?2.81:3.56)
+   }
+   goal.stop=this.state==='point'||(this.opts.mode==='learn'&&this.opts.feed===4&&i===0&&chase)
+   const mag=move(b,i,goal,k,!this.bot(i)&&!this.opts.assist,step)
+   if(mag)this.emit('step',{i,b:{x:b.x,z:b.z},mag})
+ }
+ tick(){
+   if(this.state==='over')return
+   this.flush()
+   this.frame++;this.time+=step;this.elapsed+=step
+   for(let i=0;i<2;i++){
+     const b=this.actors[i],a=b.shot
+     b.cool=Math.max(0,b.cool-step);b.split=Math.max(0,b.split-step)
+     if(a){
+       a.time+=step
+       if(!a.sounded&&a.time>=-(['jump','smash'].includes(a.kind)?.105:.064)){
+         const split=this.actors[1-i];if(!split.jump&&!split.fall)split.split=.155
+         a.sounded=true;this.emit('swing',{i,s:{kind:a.kind}})
+       }
+       b.jump=a.kind==='jump'?.38*clamp(1-((a.time-.015)/.195)**2):0
+       if(a.kind==='dive')b.fall=clamp((a.time+.18)/.26)*clamp((1.02-a.time)/.55)
+       if((a.kind==='jump'&&a.time>=.21||a.kind==='dive'&&a.time>=.12)&&!a.landed){
+         a.landed=true;this.emit('step',{i,b:{x:b.x},mag:6,fall:a.kind==='dive'})
+       }
+       if(a.time>(a.kind==='dive'?1.02:.6)){b.shot=null;b.jump=b.fall=0}
+     }
+     this.run(i)
+   }
+   const o=this.opts,t=this.fmt
+   if(this.state==='ready'){
+     if(this.training||o.mode==='duel'){
+       const a=this.delivery
+       this.ball=this.toss(this.elapsed)
+       if(this.elapsed>.48&&!this.actors[this.server].shot)this.wind(this.server,a.kind,a.c,.86-this.elapsed)
+       if(this.elapsed>.86){
+         this.feeding=false;this.launch(this.server,a.c,a.kind,a.target,.95,false,true)
+         this.emit('hit',{kind:a.kind,side:this.server,feeding:true,c:a.c,speed:Math.round(this.flight.speed*3.6),q:.95})
+       }
+     }else if(this.bot(this.server)&&this.elapsed>(o.mode==='predict'?3.38:1.04))this.decide(this.server)
+     else if(o.online&&this.elapsed>=12+(o.mode==='predict'&&this.round<6?3:0))this.point(1-this.server,'发球超时')
+   }else if(this.state==='serve'){
+     const i=this.server,d=this.decision
+     if(this.actors[i].shot.time>=0)this.launch(i,this.service(i),d.action==='touch'?'net':'lift',target(d.action,d.aim,i,true,this.side),.97,true)
+   }else if(this.state==='flight'){
+     this.air+=step
+     const f=this.flight,i=1-this.hitter
+     this.ball=f.at(Math.min(this.air,f.end))
+     if(!this.passed&&this.air>=this.plan.c.t-.048&&f.speed>=22&&dist(this.ball,this.actors[i])<1.55){
+       this.emit('pass',{i,x:this.ball.x,speed:f.speed});this.passed=true
+     }
+     if(this.air>=f.end){
+       if(o.mode==='duel'&&t.attacks===3&&this.hitter===this.server&&!edge(f)&&!f.net)this.point(this.server,'三拍防守成功')
+       else this.point()
+       return
+     }
+     if(this.bot(i)&&!this.decision&&!this.plan.ignore&&this.air>=this.aiAt&&this.eta>-.05){
+       this.decide(i);this.aiAt+=.055
+     }
+     if(this.decision)redirect(this.decision,this.aims[i],this.eta,this.actors[i],Array.isArray(o.feint)?o.feint[i]:o.feint)
+     if(this.eta<=0&&this.decision)this.resolve(i)
+     else if(this.eta<-.065&&!i&&!this.decision)this.late=true
+     if(o.mode==='coop'&&(t.done||this.rally>=13))this.point(+!t.done,'接力')
+     if(o.mode==='duel'&&this.state==='flight'&&t.attacks===3&&this.hitter===this.server&&!this.flight.net&&!edge(this.flight)&&this.air>=this.flight.crossing)this.point(this.server,'三拍防守成功')
+     if((o.mode==='learn'||o.mode==='week'&&o.feed===2)&&this.rally===2&&this.air>=this.flight.crossing)this.point(+!t.done,'练习')
+     if(o.mode==='week'&&o.feed!==2&&this.rally>=7&&this.hitter===1)this.point(1,'未能在三拍内得分')
+   }else if(this.state==='point'){
+     const u=this.elapsed,c=this.flight?.at(this.flight.end)
+     if(c&&this.flight.net)this.ball={...c,y:Math.max(.022,c.y-6*u*u),z:side(this.hitter)*(.048+.26*Math.min(.47,u))}
+     else if(c){
+       const d=.028*(1-Math.exp(-14*u))
+       this.ball={...c,x:c.x+c.vx*d,z:c.z+c.vz*d,y:.023+abs(Math.sin(15*u))*.126*Math.exp(-6*u)}
+     }
+     if(this.elapsed+1e-9>=this.pointTime||this.result.gameOver&&!this.result.final&&this.confirm.every(Boolean))this.next()
+   }
+ }
+}

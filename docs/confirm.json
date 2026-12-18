@@ -1,0 +1,60 @@
+{
+  "n": 2400,
+  "rounds": 200,
+  "out": [
+    {
+      "a": 3,
+      "b": 4,
+      "wins": 205,
+      "seat": 211,
+      "shots": 103179,
+      "points": 24422,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "wins": 198,
+      "seat": 200,
+      "shots": 104918,
+      "points": 24907,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "wins": 207,
+      "seat": 193,
+      "shots": 107020,
+      "points": 25145,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 14,
+      "wins": 189,
+      "seat": 215,
+      "shots": 105241,
+      "points": 24900,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 14,
+      "wins": 190,
+      "seat": 188,
+      "shots": 102598,
+      "points": 24342,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 14,
+      "wins": 193,
+      "seat": 173,
+      "shots": 106838,
+      "points": 24917,
+      "stalled": 0
+    }
+  ]
+}

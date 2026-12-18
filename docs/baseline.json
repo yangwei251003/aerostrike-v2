@@ -1,0 +1,1230 @@
+{
+  "n": 13600,
+  "rounds": 50,
+  "out": [
+    {
+      "a": 0,
+      "b": 0,
+      "wins": 50,
+      "seat": 50,
+      "shots": 26246,
+      "points": 6352,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 1,
+      "wins": 46,
+      "seat": 60,
+      "shots": 26702,
+      "points": 6586,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 2,
+      "wins": 56,
+      "seat": 50,
+      "shots": 26137,
+      "points": 6336,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 3,
+      "wins": 48,
+      "seat": 40,
+      "shots": 25102,
+      "points": 5994,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 4,
+      "wins": 5,
+      "seat": 49,
+      "shots": 17136,
+      "points": 5032,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 5,
+      "wins": 4,
+      "seat": 50,
+      "shots": 17419,
+      "points": 5139,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 6,
+      "wins": 4,
+      "seat": 50,
+      "shots": 17896,
+      "points": 5280,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 7,
+      "wins": 6,
+      "seat": 48,
+      "shots": 16965,
+      "points": 5046,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 8,
+      "wins": 39,
+      "seat": 59,
+      "shots": 24669,
+      "points": 6189,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 9,
+      "wins": 34,
+      "seat": 56,
+      "shots": 23743,
+      "points": 6123,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 10,
+      "wins": 35,
+      "seat": 57,
+      "shots": 24174,
+      "points": 6146,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 11,
+      "wins": 41,
+      "seat": 47,
+      "shots": 24057,
+      "points": 6231,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 12,
+      "wins": 56,
+      "seat": 54,
+      "shots": 25851,
+      "points": 6201,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 13,
+      "wins": 53,
+      "seat": 53,
+      "shots": 25090,
+      "points": 6176,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 14,
+      "wins": 47,
+      "seat": 57,
+      "shots": 26718,
+      "points": 6380,
+      "stalled": 0
+    },
+    {
+      "a": 0,
+      "b": 15,
+      "wins": 49,
+      "seat": 47,
+      "shots": 25804,
+      "points": 6199,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 1,
+      "wins": 50,
+      "seat": 62,
+      "shots": 27246,
+      "points": 6422,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 2,
+      "wins": 49,
+      "seat": 51,
+      "shots": 26437,
+      "points": 6418,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 3,
+      "wins": 49,
+      "seat": 57,
+      "shots": 24488,
+      "points": 5963,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "wins": 5,
+      "seat": 51,
+      "shots": 17333,
+      "points": 5081,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 5,
+      "wins": 7,
+      "seat": 51,
+      "shots": 16841,
+      "points": 5119,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 6,
+      "wins": 7,
+      "seat": 49,
+      "shots": 17599,
+      "points": 5178,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 7,
+      "wins": 9,
+      "seat": 51,
+      "shots": 18090,
+      "points": 5272,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 8,
+      "wins": 32,
+      "seat": 54,
+      "shots": 24720,
+      "points": 6216,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 9,
+      "wins": 35,
+      "seat": 57,
+      "shots": 23465,
+      "points": 5979,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 10,
+      "wins": 33,
+      "seat": 55,
+      "shots": 23785,
+      "points": 6063,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 11,
+      "wins": 40,
+      "seat": 48,
+      "shots": 24308,
+      "points": 6217,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 12,
+      "wins": 54,
+      "seat": 46,
+      "shots": 24054,
+      "points": 5841,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 13,
+      "wins": 55,
+      "seat": 57,
+      "shots": 25231,
+      "points": 5992,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 14,
+      "wins": 47,
+      "seat": 57,
+      "shots": 25047,
+      "points": 6116,
+      "stalled": 0
+    },
+    {
+      "a": 1,
+      "b": 15,
+      "wins": 52,
+      "seat": 48,
+      "shots": 26029,
+      "points": 6227,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 2,
+      "wins": 50,
+      "seat": 48,
+      "shots": 27180,
+      "points": 6430,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "wins": 48,
+      "seat": 54,
+      "shots": 24830,
+      "points": 6077,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 4,
+      "wins": 7,
+      "seat": 51,
+      "shots": 16741,
+      "points": 5032,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 5,
+      "wins": 4,
+      "seat": 48,
+      "shots": 17481,
+      "points": 5173,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 6,
+      "wins": 3,
+      "seat": 47,
+      "shots": 17484,
+      "points": 5056,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 7,
+      "wins": 6,
+      "seat": 52,
+      "shots": 17156,
+      "points": 5111,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 8,
+      "wins": 45,
+      "seat": 43,
+      "shots": 24302,
+      "points": 6137,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 9,
+      "wins": 35,
+      "seat": 49,
+      "shots": 23436,
+      "points": 6036,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 10,
+      "wins": 36,
+      "seat": 46,
+      "shots": 24425,
+      "points": 6260,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 11,
+      "wins": 36,
+      "seat": 48,
+      "shots": 24602,
+      "points": 6351,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 12,
+      "wins": 53,
+      "seat": 55,
+      "shots": 25359,
+      "points": 6250,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 13,
+      "wins": 54,
+      "seat": 54,
+      "shots": 26690,
+      "points": 6346,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 14,
+      "wins": 60,
+      "seat": 52,
+      "shots": 24682,
+      "points": 5983,
+      "stalled": 0
+    },
+    {
+      "a": 2,
+      "b": 15,
+      "wins": 48,
+      "seat": 46,
+      "shots": 26533,
+      "points": 6316,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 3,
+      "wins": 50,
+      "seat": 56,
+      "shots": 25614,
+      "points": 6266,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "wins": 7,
+      "seat": 49,
+      "shots": 17638,
+      "points": 5324,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 5,
+      "wins": 8,
+      "seat": 50,
+      "shots": 18394,
+      "points": 5394,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 6,
+      "wins": 2,
+      "seat": 48,
+      "shots": 16979,
+      "points": 5020,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 7,
+      "wins": 4,
+      "seat": 50,
+      "shots": 18016,
+      "points": 5336,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 8,
+      "wins": 32,
+      "seat": 48,
+      "shots": 24353,
+      "points": 6227,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 9,
+      "wins": 32,
+      "seat": 52,
+      "shots": 23653,
+      "points": 6052,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 10,
+      "wins": 37,
+      "seat": 57,
+      "shots": 24608,
+      "points": 6107,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 11,
+      "wins": 41,
+      "seat": 53,
+      "shots": 23095,
+      "points": 5951,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 12,
+      "wins": 47,
+      "seat": 51,
+      "shots": 25764,
+      "points": 6169,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 13,
+      "wins": 50,
+      "seat": 58,
+      "shots": 26483,
+      "points": 6313,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 14,
+      "wins": 58,
+      "seat": 54,
+      "shots": 24790,
+      "points": 5989,
+      "stalled": 0
+    },
+    {
+      "a": 3,
+      "b": 15,
+      "wins": 52,
+      "seat": 50,
+      "shots": 25972,
+      "points": 6279,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 4,
+      "wins": 50,
+      "seat": 48,
+      "shots": 17350,
+      "points": 5954,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 5,
+      "wins": 53,
+      "seat": 59,
+      "shots": 17586,
+      "points": 5981,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 6,
+      "wins": 51,
+      "seat": 49,
+      "shots": 17237,
+      "points": 6094,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 7,
+      "wins": 53,
+      "seat": 49,
+      "shots": 18594,
+      "points": 6350,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 8,
+      "wins": 95,
+      "seat": 51,
+      "shots": 18380,
+      "points": 5595,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 9,
+      "wins": 91,
+      "seat": 49,
+      "shots": 18210,
+      "points": 5615,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 10,
+      "wins": 91,
+      "seat": 47,
+      "shots": 18896,
+      "points": 5709,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 11,
+      "wins": 87,
+      "seat": 51,
+      "shots": 18215,
+      "points": 5481,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 12,
+      "wins": 96,
+      "seat": 52,
+      "shots": 17251,
+      "points": 5039,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 13,
+      "wins": 95,
+      "seat": 51,
+      "shots": 18112,
+      "points": 5256,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 14,
+      "wins": 93,
+      "seat": 47,
+      "shots": 17815,
+      "points": 5277,
+      "stalled": 0
+    },
+    {
+      "a": 4,
+      "b": 15,
+      "wins": 97,
+      "seat": 53,
+      "shots": 16921,
+      "points": 4957,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 5,
+      "wins": 50,
+      "seat": 46,
+      "shots": 19452,
+      "points": 6580,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 6,
+      "wins": 54,
+      "seat": 52,
+      "shots": 17733,
+      "points": 6171,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 7,
+      "wins": 48,
+      "seat": 42,
+      "shots": 17287,
+      "points": 5934,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 8,
+      "wins": 91,
+      "seat": 55,
+      "shots": 18410,
+      "points": 5590,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 9,
+      "wins": 98,
+      "seat": 50,
+      "shots": 18336,
+      "points": 5526,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 10,
+      "wins": 91,
+      "seat": 49,
+      "shots": 17873,
+      "points": 5380,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 11,
+      "wins": 90,
+      "seat": 52,
+      "shots": 18252,
+      "points": 5478,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 12,
+      "wins": 97,
+      "seat": 51,
+      "shots": 16272,
+      "points": 4817,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 13,
+      "wins": 98,
+      "seat": 50,
+      "shots": 18299,
+      "points": 5357,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 14,
+      "wins": 97,
+      "seat": 51,
+      "shots": 17556,
+      "points": 5145,
+      "stalled": 0
+    },
+    {
+      "a": 5,
+      "b": 15,
+      "wins": 96,
+      "seat": 48,
+      "shots": 16712,
+      "points": 5038,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 6,
+      "wins": 50,
+      "seat": 58,
+      "shots": 18388,
+      "points": 6394,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 7,
+      "wins": 45,
+      "seat": 49,
+      "shots": 18564,
+      "points": 6479,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 8,
+      "wins": 89,
+      "seat": 49,
+      "shots": 17862,
+      "points": 5438,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 9,
+      "wins": 94,
+      "seat": 50,
+      "shots": 18701,
+      "points": 5711,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 10,
+      "wins": 89,
+      "seat": 51,
+      "shots": 17818,
+      "points": 5484,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 11,
+      "wins": 89,
+      "seat": 47,
+      "shots": 18353,
+      "points": 5596,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 12,
+      "wins": 94,
+      "seat": 46,
+      "shots": 17734,
+      "points": 5127,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 13,
+      "wins": 99,
+      "seat": 51,
+      "shots": 16888,
+      "points": 5004,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 14,
+      "wins": 95,
+      "seat": 49,
+      "shots": 17581,
+      "points": 5099,
+      "stalled": 0
+    },
+    {
+      "a": 6,
+      "b": 15,
+      "wins": 94,
+      "seat": 56,
+      "shots": 17310,
+      "points": 5182,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 7,
+      "wins": 50,
+      "seat": 50,
+      "shots": 17342,
+      "points": 6078,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 8,
+      "wins": 88,
+      "seat": 48,
+      "shots": 18178,
+      "points": 5554,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 9,
+      "wins": 94,
+      "seat": 48,
+      "shots": 18437,
+      "points": 5496,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 10,
+      "wins": 89,
+      "seat": 49,
+      "shots": 17665,
+      "points": 5358,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 11,
+      "wins": 86,
+      "seat": 48,
+      "shots": 18503,
+      "points": 5643,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 12,
+      "wins": 97,
+      "seat": 49,
+      "shots": 16821,
+      "points": 4988,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 13,
+      "wins": 99,
+      "seat": 51,
+      "shots": 18093,
+      "points": 5307,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 14,
+      "wins": 98,
+      "seat": 48,
+      "shots": 17650,
+      "points": 5193,
+      "stalled": 0
+    },
+    {
+      "a": 7,
+      "b": 15,
+      "wins": 97,
+      "seat": 51,
+      "shots": 17798,
+      "points": 5242,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 8,
+      "wins": 50,
+      "seat": 54,
+      "shots": 23120,
+      "points": 6264,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 9,
+      "wins": 47,
+      "seat": 61,
+      "shots": 21902,
+      "points": 5960,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 10,
+      "wins": 48,
+      "seat": 46,
+      "shots": 22816,
+      "points": 6108,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 11,
+      "wins": 48,
+      "seat": 60,
+      "shots": 23622,
+      "points": 6379,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 12,
+      "wins": 62,
+      "seat": 52,
+      "shots": 24633,
+      "points": 6093,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 13,
+      "wins": 69,
+      "seat": 55,
+      "shots": 25472,
+      "points": 6342,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 14,
+      "wins": 67,
+      "seat": 51,
+      "shots": 24833,
+      "points": 6179,
+      "stalled": 0
+    },
+    {
+      "a": 8,
+      "b": 15,
+      "wins": 60,
+      "seat": 56,
+      "shots": 24388,
+      "points": 6101,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 9,
+      "wins": 50,
+      "seat": 50,
+      "shots": 22618,
+      "points": 6036,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 10,
+      "wins": 53,
+      "seat": 49,
+      "shots": 24255,
+      "points": 6401,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 11,
+      "wins": 56,
+      "seat": 46,
+      "shots": 23716,
+      "points": 6210,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 12,
+      "wins": 62,
+      "seat": 52,
+      "shots": 25774,
+      "points": 6302,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 13,
+      "wins": 58,
+      "seat": 50,
+      "shots": 24489,
+      "points": 6156,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 14,
+      "wins": 64,
+      "seat": 52,
+      "shots": 24333,
+      "points": 6275,
+      "stalled": 0
+    },
+    {
+      "a": 9,
+      "b": 15,
+      "wins": 47,
+      "seat": 41,
+      "shots": 23744,
+      "points": 5998,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 10,
+      "wins": 50,
+      "seat": 48,
+      "shots": 23762,
+      "points": 6282,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 11,
+      "wins": 53,
+      "seat": 45,
+      "shots": 23396,
+      "points": 6130,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 12,
+      "wins": 68,
+      "seat": 46,
+      "shots": 25513,
+      "points": 6277,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 13,
+      "wins": 64,
+      "seat": 48,
+      "shots": 24781,
+      "points": 6192,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 14,
+      "wins": 65,
+      "seat": 45,
+      "shots": 24257,
+      "points": 6121,
+      "stalled": 0
+    },
+    {
+      "a": 10,
+      "b": 15,
+      "wins": 65,
+      "seat": 49,
+      "shots": 23039,
+      "points": 5874,
+      "stalled": 0
+    },
+    {
+      "a": 11,
+      "b": 11,
+      "wins": 50,
+      "seat": 52,
+      "shots": 23628,
+      "points": 6260,
+      "stalled": 0
+    },
+    {
+      "a": 11,
+      "b": 12,
+      "wins": 67,
+      "seat": 49,
+      "shots": 25141,
+      "points": 6251,
+      "stalled": 0
+    },
+    {
+      "a": 11,
+      "b": 13,
+      "wins": 66,
+      "seat": 52,
+      "shots": 24822,
+      "points": 6219,
+      "stalled": 0
+    },
+    {
+      "a": 11,
+      "b": 14,
+      "wins": 60,
+      "seat": 46,
+      "shots": 24930,
+      "points": 6394,
+      "stalled": 0
+    },
+    {
+      "a": 11,
+      "b": 15,
+      "wins": 77,
+      "seat": 45,
+      "shots": 25080,
+      "points": 6170,
+      "stalled": 0
+    },
+    {
+      "a": 12,
+      "b": 12,
+      "wins": 50,
+      "seat": 54,
+      "shots": 26138,
+      "points": 6182,
+      "stalled": 0
+    },
+    {
+      "a": 12,
+      "b": 13,
+      "wins": 47,
+      "seat": 61,
+      "shots": 24987,
+      "points": 6036,
+      "stalled": 0
+    },
+    {
+      "a": 12,
+      "b": 14,
+      "wins": 48,
+      "seat": 42,
+      "shots": 25016,
+      "points": 6041,
+      "stalled": 0
+    },
+    {
+      "a": 12,
+      "b": 15,
+      "wins": 53,
+      "seat": 53,
+      "shots": 26545,
+      "points": 6413,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 13,
+      "wins": 50,
+      "seat": 46,
+      "shots": 24602,
+      "points": 5774,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 14,
+      "wins": 44,
+      "seat": 54,
+      "shots": 25513,
+      "points": 6249,
+      "stalled": 0
+    },
+    {
+      "a": 13,
+      "b": 15,
+      "wins": 50,
+      "seat": 46,
+      "shots": 24954,
+      "points": 6078,
+      "stalled": 0
+    },
+    {
+      "a": 14,
+      "b": 14,
+      "wins": 50,
+      "seat": 56,
+      "shots": 23842,
+      "points": 5908,
+      "stalled": 0
+    },
+    {
+      "a": 14,
+      "b": 15,
+      "wins": 46,
+      "seat": 50,
+      "shots": 26836,
+      "points": 6398,
+      "stalled": 0
+    },
+    {
+      "a": 15,
+      "b": 15,
+      "wins": 50,
+      "seat": 48,
+      "shots": 27624,
+      "points": 6606,
+      "stalled": 0
+    }
+  ]
+}

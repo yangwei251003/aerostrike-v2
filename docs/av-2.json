@@ -1,0 +1,201 @@
+{
+  "quality": 2,
+  "frames": 24,
+  "p95": 13.801,
+  "rows": [
+    {
+      "kind": "smash",
+      "submit": 2.8,
+      "frame": 184.701,
+      "video": 13.2,
+      "audio": 8.899,
+      "diff": -4.301
+    },
+    {
+      "kind": "clear",
+      "submit": 2.2,
+      "frame": 1099.189,
+      "video": 9,
+      "audio": -2.301,
+      "diff": -11.301
+    },
+    {
+      "kind": "jump",
+      "submit": 2.7,
+      "frame": 1999.625,
+      "video": 12.2,
+      "audio": 11.899,
+      "diff": -0.301
+    },
+    {
+      "kind": "drop",
+      "submit": 1.9,
+      "frame": 2898.547,
+      "video": 9.9,
+      "audio": 6.399,
+      "diff": -3.501
+    },
+    {
+      "kind": "smash",
+      "submit": 1.7,
+      "frame": 3798.078,
+      "video": 9.5,
+      "audio": -4.301,
+      "diff": -13.801
+    },
+    {
+      "kind": "clear",
+      "submit": 1.9,
+      "frame": 4696.743,
+      "video": 10.2,
+      "audio": 10.499,
+      "diff": 0.299
+    },
+    {
+      "kind": "jump",
+      "submit": 1.7,
+      "frame": 5596.842,
+      "video": 10.2,
+      "audio": 3.399,
+      "diff": -6.801
+    },
+    {
+      "kind": "drop",
+      "submit": 1.4,
+      "frame": 6495.031,
+      "video": 8.9,
+      "audio": 8.899,
+      "diff": -0.001
+    },
+    {
+      "kind": "smash",
+      "submit": 1.8,
+      "frame": 7395.227,
+      "video": 10.5,
+      "audio": 10.199,
+      "diff": -0.301
+    },
+    {
+      "kind": "clear",
+      "submit": 1.6,
+      "frame": 8294.073,
+      "video": 10.5,
+      "audio": 2.2,
+      "diff": -8.3
+    },
+    {
+      "kind": "jump",
+      "submit": 2,
+      "frame": 9194.919,
+      "video": 10,
+      "audio": 5.7,
+      "diff": -4.3
+    },
+    {
+      "kind": "drop",
+      "submit": 1.5,
+      "frame": 10093.761,
+      "video": 10.1,
+      "audio": 10.699,
+      "diff": 0.599
+    },
+    {
+      "kind": "smash",
+      "submit": 1.5,
+      "frame": 10993.367,
+      "video": 10.1,
+      "audio": 0.999,
+      "diff": -9.101
+    },
+    {
+      "kind": "clear",
+      "submit": 1.6,
+      "frame": 11891.575,
+      "video": 9.5,
+      "audio": 5.999,
+      "diff": -3.501
+    },
+    {
+      "kind": "jump",
+      "submit": 1.6,
+      "frame": 12791.962,
+      "video": 10.6,
+      "audio": 7.999,
+      "diff": -2.601
+    },
+    {
+      "kind": "drop",
+      "submit": 1.5,
+      "frame": 13690.956,
+      "video": 10.9,
+      "audio": 12.999,
+      "diff": 2.099
+    },
+    {
+      "kind": "smash",
+      "submit": 1.5,
+      "frame": 14574.305,
+      "video": 8.7,
+      "audio": 7.2,
+      "diff": -1.5
+    },
+    {
+      "kind": "clear",
+      "submit": 1.4,
+      "frame": 15523.228,
+      "video": 10.3,
+      "audio": 8.199,
+      "diff": -2.101
+    },
+    {
+      "kind": "jump",
+      "submit": 1.5,
+      "frame": 16422.811,
+      "video": 10.5,
+      "audio": 8.799,
+      "diff": -1.701
+    },
+    {
+      "kind": "drop",
+      "submit": 1.4,
+      "frame": 17322.627,
+      "video": 8.5,
+      "audio": 3.299,
+      "diff": -5.201
+    },
+    {
+      "kind": "smash",
+      "submit": 1.9,
+      "frame": 18222.263,
+      "video": 19.6,
+      "audio": 3.9,
+      "diff": -15.7
+    },
+    {
+      "kind": "clear",
+      "submit": 1.9,
+      "frame": 19121.21,
+      "video": 12.6,
+      "audio": 10.199,
+      "diff": -2.401
+    },
+    {
+      "kind": "jump",
+      "submit": 1.7,
+      "frame": 20021.229,
+      "video": 9.5,
+      "audio": 0.099,
+      "diff": -9.401
+    },
+    {
+      "kind": "drop",
+      "submit": 1.7,
+      "frame": 20919.905,
+      "video": 10.6,
+      "audio": 8.999,
+      "diff": -1.601
+    }
+  ],
+  "devicePixelRatio": 1.25,
+  "base": 0.011
+}
