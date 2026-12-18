@@ -1,10 +1,10 @@
-# 凌空 2 · AEROSTRIKE
+# 凌空 2.1 · AEROSTRIKE
 
 第一人称羽毛球单打。用高远球压后场，逼出一次短回球。盯住对方重心，决定是扑直线、变斜线，还是把球挑回后场争取回位时间。
 
-[浏览器开打](https://yangwei251003.github.io/aerostrike-v2/)　[离线版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike2.html)　[好友联机包](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike2-LAN.zip)　[测试记录](docs/verification.md)
+[浏览器开打](https://yangwei251003.github.io/aerostrike-v2/?v=2.1.0)　[离线版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike2.html)　[好友联机包](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike2-LAN.zip)　[2.1 实测与边界](docs/verification-21.md)
 
-![网前争夺，实机截帧](docs/rally.png)
+![2.1 首页，浏览器截屏](docs/home-21.png)
 
 ## 打第一局
 
@@ -30,13 +30,19 @@
 ## 培养自己的打法
 
 - 在「球员装备」选择四名原创选手之一，带上两支不同拍型。四人四拍全部免费。速度、落点误差与收拍时间各有取舍。界面列出每一项变化。整场结束后能换人。
-- 基础击球键会根据高度选动作。到位、时机和站稳程度决定回球质量。杀球消耗 6 点，跳杀 10 点，鱼跃 14 点，冲刺每秒消耗 4 点。每分后回复 8 点，局间另回 35 点，最多 100 点。
+- 基础击球键会根据高度选动作。到位、时机和站稳程度决定回球质量。杀球消耗 9 点，跳杀 14 点，鱼跃 18 点。冲刺、急转和极限伸展另计。每分按球员恢复 6.5 至 7.5 点，体力低时最多另回 11 点。两局之间再回 30 至 39 点，上限 100。跑动时看左下角，分间看消耗，赛后从「逐分复盘」查看明细。
 - 开启「临场变线」可以在触球前最后 80 毫秒之前跨区一次，额外扣 2 点。过晚改向保留已锁定的线路。近网扑球、鱼跃和发球不开放变线。
 - 三档电脑共享同样的物理限制。连续把高球送到中路会给对手创造压角机会。想破局，可以同一起手先打一记轻吊，再把短回球顶到底线。
 - 「训练馆」有三键入门、五组独立进阶课、三种陪练和每周三道战术题。成绩保存在当前浏览器，手动和辅助分开记。首通累计 3 题和 6 题可获得配色。工坊也可免费模拟领取，没有真实付款。
 - 「更多比赛」中有四站巡回赛。空当争夺靠非发球直接落地夺格，横纵连线或正常赢局。攻守轮换以三拍内得分为目标，六球战平后成对加赛。隐藏意图每方两次暗猜对手发球后的第二拍，先比星再比常规分。双人接力需双方各传三次并切换长短，三轮两次成功通关。
 
-![起跳杀球触球瞬间](docs/contact.png)
+## 3D 工坊
+
+点击球衣、球拍、羽毛球、击球特效切换分类。拖动模型旋转，滚轮缩放。聚焦模型后也可用方向键、加减键和空格操作。点模型右上角的动作名可依次预览平抽、反手挑球、扑网、跳杀、鱼跃。
+
+「带入训练馆试用」临时穿戴。「应用整套搭配」保存到当前浏览器。房间里能看到对方的球衣和拍色，球头色和击球特效由自己控制。选「关闭」可去掉击球特效。比赛设置的「统一默认外观」可以暂时隐藏配色。
+
+![实际球员与服饰预览](docs/studio-21.png)
 
 ## 两个人打
 
@@ -62,10 +68,12 @@ npm start
 
 ## 版本与来源
 
+2.1.0 重做逐拍体力与分间恢复、疲劳反馈、首页和窗口。新增 3D 试穿与试挥、羽毛球外观、触球特效、逐分体力图。修复联机发球传输中速度上限丢失导致的接发显示异常。[变更与测试](docs/verification-21.md)　[保留的 2.0.1 版本](https://github.com/yangwei251003/aerostrike-v2/releases/tag/v2.0.1)
+
 2.0.1 修正接到击球指令时突然跨步的问题，调整鱼跃蹬地、抬跟和复位。见[同一球双方视角](docs/dive-summary.jpg)。
 
 2.0.0 从[原版](https://github.com/yangwei251003/aerostrike-badminton)独立演进，保留原作的实时三维球场与单机入口，新增统一双方判定、标准赛、好友房、双拍、战术模式、训练与外观工坊。对手与手臂由程序骨骼和动作曲线驱动，极限姿势仍有短暂伸展。看台为环景。球速指模型初速。支持桌面键鼠单打。
 
-[物理与设计依据](docs/research.md)　[测试方法及未验证范围](docs/verification.md)
+[物理与设计依据](docs/research.md)　[2.0 历史测试记录](docs/verification.md)
 
-原创部分用 [MIT](LICENSE)。封面与看台沿用原作的生成式图像。第三方内容沿用各自许可，见 [Three.js](licenses/three.txt)、[ws](licenses/ws.txt)、[Barlow 字体](licenses/Barlow.txt)、[人物基础网格](src/rival/CREDITS.md)、[声音来源](src/audio/CREDITS.md)。
+原创部分用 [MIT](LICENSE)。看台沿用原作的生成式图像。新版封面、静物及球衣纹理见[美术文件](src/art/README.md)。第三方内容沿用各自许可，见 [Three.js](licenses/three.txt)、[ws](licenses/ws.txt)、[Barlow 字体](licenses/Barlow.txt)、[人物基础网格](src/rival/CREDITS.md)、[声音来源](src/audio/CREDITS.md)。

@@ -3,6 +3,9 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {createRival} from './rival.js'
 import {createArms} from './arms.js'
 import {venue} from './venue.js'
+import {threads,artIndex} from './atelier.js'
+import {makeImpact} from './impact.js'
+import wing from './art/wing.png'
 import arena from './arena.png'
 import {mix,clamp} from './flight.js'
 
@@ -10,17 +13,30 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const {PI,sin,abs,cos,atan2,hypot}=Math
 const up=V(0,1,0)
 const finish=(v,plain)=>!plain&&(v===1||v===2)?v:0
-function shuttle(scene){
+let cloth
+export function fabric(){
+  return cloth??=new T.TextureLoader().loadAsync(wing).then(t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t},()=>null)
+}
+export function makeBird(scene){
   const obj=new T.Group(),head=new T.Group();obj.add(head);scene.add(obj)
   const white=new T.MeshStandardMaterial({color:0xfffefa,emissive:0x686966,side:T.DoubleSide})
   function cyl(t,b,h,y,col){
     const part=new T.Mesh(new T.CylinderGeometry(t,b,h,24),col?new T.MeshStandardMaterial({color:col}):white)
-    part.position.y=y;head.add(part)
+    part.position.y=y;head.add(part);return part.material
   }
   head.add(new T.Mesh(new T.SphereGeometry(.013,24,16,0,2*PI,Math.PI/2,PI/2),white))
   cyl(.0132,.013,.0135,.0066)
-  cyl(.0138,.0138,.0047,.0106,0x17342f)
-  cyl(.0202,.0194,.0017,.037);cyl(.0175,.0168,.0016,.029)
+  const ring=cyl(.0138,.0138,.0047,.0106,0x17342f)
+  const lace=cyl(.0202,.0194,.00145,.037,0xfafafa),cord=cyl(.0175,.0168,.00145,.029,0xfafafa)
+  const seam=cyl(.01385,.01385,.00054,.0118,0xfffada)
+  seam.metalness=.22
+  let shade=-1
+  function paint(id=0){
+    if(id===shade)return
+    id=threads[id]?id:0;shade=id
+    ring.color.setHex(threads[id]);ring.roughness=.39
+    for(const m of [lace,cord])m.color.setHex(id?threads[id]:0xfdfdfa).lerp(white.color,id?.35:0)
+  }
   const parts=[]
   for(let i=0;i<16;i++){
     const a=i*PI/8
@@ -36,6 +52,10 @@ function shuttle(scene){
     vane.computeVertexNormals();vane.rotateY(a);parts.push(vane)
   }
   head.add(new T.Mesh(mergeGeometries(parts),white))
+  return {obj,head,paint}
+}
+function shuttle(scene){
+  const {obj,head,paint}=makeBird(scene)
   let axis=V(0,1,.26).normalize(),angle=0
   const trace=new T.BufferGeometry(),data=new Float32Array(22*3),colors=[]
   const idx=[]
@@ -48,7 +68,8 @@ function shuttle(scene){
   trace.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const streak=new T.Mesh(trace,new T.MeshBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,depthWrite:false,transparent:true,side:T.DoubleSide}))
   streak.frustumCulled=false;scene.add(streak)
-  return (m,cam,q,dt,fx)=>{
+  return (m,cam,q,dt,fx,id)=>{
+    paint(id)
     const d=cam.position.distanceTo(q)
     obj.visible=d>.114
     obj.scale.setScalar(1+clamp((d-1)/7)*.64)
@@ -75,7 +96,7 @@ function shuttle(scene){
   }
 }
 export async function createView(canvas){
- const tex=await new T.TextureLoader().loadAsync(arena)
+ const [tex,print]=await Promise.all([new T.TextureLoader().loadAsync(arena),fabric()])
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.016,70)
  scene.background=new T.Color(0x071122)
@@ -88,22 +109,19 @@ export async function createView(canvas){
  const fill=new T.DirectionalLight(0xb8e6ff,2.32);fill.position.set(4,2,-7);scene.add(fill)
  const sight=new T.Mesh(new T.RingGeometry(.26,.317,48),new T.MeshBasicMaterial({color:0xd5ff45,transparent:true,opacity:.87,depthWrite:false}))
  sight.rotation.x=-Math.PI/2;scene.add(sight)
- const shadows=venue(scene,tex),rival=createRival(scene),arms=createArms(scene,camera),bird=shuttle(scene)
+ const shadows=venue(scene,tex),rival=createRival(scene,print),arms=createArms(scene,camera),bird=shuttle(scene)
  const stadium=scene.getObjectByName('End change')
  const ground=new T.Mesh(new T.PlaneGeometry(11,20),new T.ShadowMaterial({opacity:.3,transparent:true,depthWrite:false}))
  ground.rotation.x=-PI/2;ground.receiveShadow=true;ground.position.set(0,.003,0);scene.add(ground)
  let pitch=0,yaw=0,bob=0,kick=0,roll=0,travel=0,fov=66,duck=0
- const sparks=new T.BufferGeometry(),pts=new Float32Array(36*3),vel=[]
- sparks.setAttribute('position',new T.BufferAttribute(pts,3))
- const mist=new T.Points(sparks,new T.PointsMaterial({color:0xfefffa,size:.0036,transparent:true,depthWrite:false}))
- mist.frustumCulled=false;scene.add(mist);mist.visible=false
- let mistAge=1
+ const burst=makeImpact(scene)
+ let pending=null,ring=0
  function impact(d){
-    if(d.side)return
-    kick=(d.kind==='jump'?1:d.kind==='kill'?.67:d.kind==='smash'?.81:d.kind==='drive'?.58:d.kind==='clear'?.47:.2)*d.q
-    if(kick<.32)return
-    mist.position.copy(d.c);mistAge=0;vel.length=0
-    for(let i=0;i<36;i++)vel.push(V(Math.random()-.5,Math.random()-.45,-Math.random()).multiplyScalar(.72+Math.random()*1.89))
+    if(d.feeding)return
+    const hot=({jump:1,kill:.76,smash:.89,drive:.59,clear:.44,dive:.54})[d.kind]||.22
+    const punch=hot*d.q*(1-.19*(d.fatigue||0))
+    if(!d.side){kick=punch;ring=punch}
+    pending={d,punch}
  }
  function resize(mode){
    const w=innerWidth,h=innerHeight
@@ -121,8 +139,8 @@ export async function createView(canvas){
    const prep=m.state==='ready'&&!m.feeding,serve=m.state==='serve'
    stadium.rotation.y=(m.ends||0)*PI
    const go=m.state==='flight',playing=go||serve
-   rival.setKit((a.player||0)+4*finish(a.skin,opt.plain)+12*(a.main||0))
-   if(reset){kick=bob=roll=duck=travel=0;mistAge=1}
+   rival.setKit(artIndex(a,opt.plain))
+   if(reset){kick=bob=roll=duck=travel=0;burst.hide();pending=null;ring=0}
    const ease=k=>reset?1:1-Math.exp(-dt*k)
    const motion=opt.motion
    const speed=hypot(b.vx,b.vz)
@@ -148,27 +166,28 @@ export async function createView(canvas){
    const look=go?mix(-.112,elevation,(dy>0?(m.hitter?.84:.56):.52)*clamp((z+.16)/.54)):(prep||serve)?(m.server?-.106:-.164):-.169
    pitch=mix(pitch,clamp(look,-.87,1.21),ease(13.1))
    yaw=mix(yaw,targetYaw,ease(11.9))
-   kick*=Math.exp(-dt*14)
+   kick*=Math.exp(-dt*14);ring*=Math.exp(-dt*23)
    roll=mix(roll,-b.vx*.0047*motion,ease(9))
-   camera.rotation.set(pitch+kick*.037*motion,yaw,roll+kick*.013*motion+fall*.076*motion,'YXZ')
+   camera.rotation.set(pitch+(kick*.048+ring*.012)*motion,yaw,roll+kick*.013*motion+fall*.076*motion,'YXZ')
    fov=mix(fov,opt.fov+motion*(speed*.39+kick*3)+(camera.aspect<1.25?6:0),ease(16))
    camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
    rival.update({...a,dt,t,reset,ball:q,contact:a.shot?.contact})
    const power=m.decision?clamp(.63+m.power*.37):m.charge||0
    const shot=b.shot&&go&&m.hitter===0&&m.air===0?{...b.shot,time:0}:b.shot
-   arms.update({...b,skin:finish(b.skin,opt.plain),shot,reset,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
+   arms.update({...b,skin:finish(b.skin,opt.plain),suit:opt.plain?0:b.suit,shot,reset,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
    sight.visible=!!m.aimTarget
    if(sight.visible){
      sight.position.set(m.aimTarget.x,.012,m.aimTarget.z)
      sight.scale.setScalar(1+sin(t*5)*.08)
    }
-   shadows(a,q);bird(m,camera,q,dt,opt.trail)
-   mistAge+=dt;mist.visible=mistAge<.22&&motion>.08
-   if(mist.visible){
-      const u=mistAge
-      for(let i=0;i<vel.length;i++)sparks.attributes.position.setXYZ(i,vel[i].x*u,vel[i].y*u-u*u*4,vel[i].z*u)
-      sparks.attributes.position.needsUpdate=true;mist.material.opacity=.62*(1-u/.22)
+   shadows(a,q);bird(m,camera,q,dt,opt.trail,opt.plain?0:opt.bird)
+   if(pending){
+      const {d,punch}=pending
+      if(punch>.12&&(opt.motion>0||opt.fx>0)&&opt.fx!==4)
+        burst.fire(d.c,opt.plain?0:opt.fx,punch*(d.side?.68:1),d.side?1.52:.61)
+      pending=null
    }
+   burst.draw(dt,camera)
    renderer.render(scene,camera)
    return project(q)
  }

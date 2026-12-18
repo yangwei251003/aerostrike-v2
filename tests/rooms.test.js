@@ -124,7 +124,7 @@ test('F18-07..09 F19-03..08 · interval clocks preserved, simultaneous blind loc
  m.history=[[16,14],[13,15]];m.games=[1,1];m.score=[7,7];m.p.energy=.43;m.point(0)
  for(let i=0;i<5;i++)wait(200)
  drop(0);const t=m.elapsed;resume(0);wait(3000)
- eq(m.elapsed,t);eq(m.ends,1);eq(m.score,[8,7]);eq(m.p.energy,.51)
+ eq(m.elapsed,t);eq(m.ends,1);eq(m.score,[8,7]);ok(Math.abs(m.p.energy-.517730534142402)<1e-7)
  send(0,'swap');wait(40);eq(players[1].packet('frame').state.switches,[false])
  send(1,'swap');for(let i=0;i<11;i++)wait(200)
  eq(m.actors.map(b=>[b.main,b.swaps]),[[1,0],[1,0]])
@@ -159,9 +159,10 @@ test('F04-02 · ordered transport proxy, short RTT and 20 scores with jitter + r
    p.send=pkt=>{
     prev.call(p,pkt)
     if(pkt.op!=='frame')return
-    const copy=structuredClone(pkt)
+    const copy=JSON.parse(JSON.stringify(pkt))
     inject('down',()=>{
      const s=copy.state;client.apply(s)
+     if(s.state==='flight')ok(Number.isFinite(client.flight.end)&&client.flight.end>0)
      if(s.state==='point')scored.set(s.round,[i?s.score.slice().reverse():s.score,s.result.w^i])
     })
    }
@@ -214,7 +215,8 @@ test('F05-07 · thrown simulation error has no winner and does not disable new r
 test('F10-04 F13-02 · unknown paint ids cannot enter the room and type is preserved',()=>{
  const x=setup(false);x.attach()
  x.ready(0,kit(1,3,3,1));eq(x.r.seats[0].ready,false)
- x.ready(0,kit(1,3,0,99));x.ready(1,kit(2,0,1,2));x.wait(3000)
+ x.ready(0,{...kit(1,3,0),skin:99,suit:99});x.ready(1,kit(2,0,1,2,4));x.wait(3000)
+ eq([x.r.m.p.suit,x.r.m.a.suit],[0,4])
  eq([x.r.m.p.player,x.r.m.p.main,x.r.m.p.skin,x.r.m.a.skin],[1,3,0,2])
 })
 test('F23-01 · concealed targets remain private on both courts',()=>{

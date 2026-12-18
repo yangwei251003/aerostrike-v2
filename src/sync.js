@@ -9,13 +9,19 @@ function vec(v,s){
  if(v.t!==undefined)p.t=v.t
  return p
 }
+const approx=v=>Math.round(v*10)/10
+function ownRecovery(p,i){
+ return p.recovered?{recovered:[p.recovered[i],approx(p.recovered[1-i])]}:{}
+}
 export function perspective(m,i,full=false){
  const s=side(i),pair=a=>[a[i],a[1-i]]
  const actors=pair(m.actors).map(b=>({...b,...vec(b,s),shot:b.shot?{...b.shot,contact:vec(b.shot.contact,s)}:null}))
  const {state,round,elapsed,frame,attempt,time,air,rally,side:parity,ends,need,failed}=m
  const {guess,answer,left,stars,tiles,transfers,chain,change,attacks,last}=m.fmt
  const own=m.state==='serve'?m.server===i:m.turn===i,coop=m.opts.mode==='coop'
- actors[1].energy=Math.round(actors[1].energy*10)/10
+ for(const a of actors){delete a.coast;delete a.heading}
+ delete actors[1].work
+ actors[1].energy=approx(actors[1].energy)
  const response={
    time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
    opts:{mode:m.opts.mode,assist:true,online:true,goal:m.opts.goal,level:0},
@@ -23,24 +29,29 @@ export function perspective(m,i,full=false){
    pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
    fmt:{left:pair(left),stars:pair(stars),tiles:tiles.map(v=>v<0?v:v^i),guess:m.server!==i?guess:0,transfers:pair(transfers),chain,change,attacks,last},
    plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z}:null,
-   result:m.result?{...m.result,w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
+   result:m.result?{...m.result,...ownRecovery(m.result,i),w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
    decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:.4
  }
  if(m.state==='over')response.log=review(m,i)
  if(full&&m.flight){
-  const [c,t,...rest]=m.params;response.path=[vec(c,s),vec(t,s),...rest]
+  // JSON turns Infinity into null, which a velocity clamp interprets as zero.
+  // Omit the unbounded serve cap so both clients use fly's default.
+  const [c,t,kind,power,risk,cap]=m.params
+  response.path=[vec(c,s),vec(t,s),kind,power,risk]
+  if(Number.isFinite(cap))response.path.push(cap)
  }
  return response
 }
 export function review(m,i){
  const pair=a=>[a[i],a[1-i]]
- return m.log.map(x=>({set:x.set,round:x.round,w:x.w^i,reason:i?x.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜'):x.reason,score:pair(x.score),rackets:pair(x.rackets),energy:pair(x.energy),late:!i&&x.late}))
+ return m.log.map(x=>({set:x.set,round:x.round,w:x.w^i,reason:i?x.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜'):x.reason,score:pair(x.score),rackets:pair(x.rackets),energy:[x.energy[i],approx(x.energy[1-i])],work:x.work?[x.work[i]]:null,late:!i&&x.late}))
 }
-export function eventFor([name,p],i){
+export function eventFor([name,p],i,coop=false){
  const s=side(i)
- if(name==='hit')return [name,{...p,side:p.side^i,c:vec(p.c,s)}]
+ if(name==='hit')return [name,{...p,side:p.side^i,c:vec(p.c,s),fatigue:p.side!==i&&p.fatigue!=null?approx(p.fatigue):p.fatigue}]
  if(name==='ready')return [name,p^i]
- if(name==='point'||name==='over')return [name,{...p,w:p.w^i,win:p.w===i}]
+ if(coop&&name==='point')return [name,{...p,...ownRecovery(p,i)}]
+ if(name==='point'||name==='over')return [name,{...p,...ownRecovery(p,i),w:p.w^i,win:p.w===i}]
  if(name==='land'||name==='net')return [name,vec(p,s)]
  if(name==='step')return [name,{...p,i:p.i^i,b:{x:p.b.x*s}}]
  if(name==='pass')return [name,{...p,i:p.i^i,x:p.x*s}]
@@ -55,7 +66,10 @@ export class Remote {
    if(v&&(v.attempt!==data.attempt||v.rally!==data.rally||data.ack>=v.seq||data.decision||data.failed||data.state==='point'))this.predicted=null
    if(this.predicted)data.actors[0].shot={...v.shot,time:Math.min(-.024,v.shot.time+data.time-v.at)}
    const old=this.actors
-   if(data.path)this.flight=fly(...data.path)
+   if(data.path){
+     const [from,to,kind,power,risk,cap]=data.path
+     this.flight=fly(from,to,kind,power,risk,cap??Infinity)
+   }
    if(data.state==='ready'||data.state==='serve')this.flight=null
    if(old&&this.attempt===data.attempt&&this.state==='flight'&&data.state==='flight'){
      for(let j=0;j<2;j++){

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cuffs} from './atelier.js'
 import {makePlayer} from './arms/skin.js';
 import {makeRacket,HEAD} from './arms/racket.js';
 
@@ -45,7 +46,7 @@ export function createArms(scene,camera){
   const fromEye=(x,y,z)=>V(x,y,z).applyQuaternion(view);
   const rel=(p)=>V(p.x,p.y,p.z).sub(origin);
   const prep=(ready,t,energy,vx,vz,power,aim)=>{
-    const bounce=.008*sin(2.75*t)+.0028*sin(t*8.5)+.008*(1-energy);
+    const bounce=.008*sin(2.75*t)+.0028*sin(t*8.5)+(1-energy)*(.013*sin(t*5.1)-.046);
     const travel=clamp(.16*Math.hypot(vx,vz),0,1);
     const shift=.008*sin(1.65*t)+.011*sin(t*10)*travel-.004*vx;
     const aspect=clamp(camera.aspect/1.5,.58,1);
@@ -144,14 +145,16 @@ export function createArms(scene,camera){
     return path;
   }
   let tint=-1
-  function surface(skin=0,main=0){
-    const k=skin*4+main;if(tint===k)return;tint=k
+  function surface(skin=0,main=0,suit=0){
+    const k=skin*4+main+suit*32;if(tint===k)return;tint=k
     for(const part of [body.right.bone.children[1],body.left.bone.children[1],...racket.children.slice(0,2)]){
       const col=part.geometry.attributes.color,src=part.userData.orig||=col.array.slice()
       const dye=new T.Color([0xd4ff17,0x31ddeb,0xff8041][skin]||0xd4ff17),edge=new T.Color([0x152136,0x117594,0x7e3029,0x69598e][main]||0x152136)
+      const cuff=suit&&part.name==='Woven compression cuff'?new T.Color(cuffs[suit]):null
       for(let j=0;j<col.count;j++){
         const [r,g,b]=src.subarray(j*3,j*3+3)
-        if(g>.44&&b<.18)col.setXYZ(j,dye.r*g,dye.g*g,dye.b*g)
+        if(cuff&&g<.15){const v=.27+.53*Math.min(1,g*16);col.setXYZ(j,cuff.r*v,cuff.g*v,cuff.b*v)}
+        else if(g>.44&&b<.18)col.setXYZ(j,dye.r*g,dye.g*g,dye.b*g)
         else if(part.name==='Carbon frame'&&b>r&&r<.05&&main)col.setXYZ(j,edge.r*.57+r,edge.g*.57+g,edge.b*.57+b)
         else col.setXYZ(j,r,g,b)
       }
@@ -161,7 +164,7 @@ export function createArms(scene,camera){
   let last=null,start=null,clock=-1,previousKind='',first=0,style;
   function update(s){
     const {shot,ball,ready,t=0,power=0,energy=1,vx=0,vz=0,aimX=0}=s;
-    surface(s.skin,s.main)
+    surface(s.skin,s.main,s.suit)
     camera.getWorldPosition(origin);camera.getWorldQuaternion(view);
     if(s.reset){last=start=null;previousKind='';clock=-1;}
     const idle=prep(false,t,energy,vx,vz,power,aimX);
@@ -222,4 +225,3 @@ export function createArms(scene,camera){
   }
   return {update};
 }
-

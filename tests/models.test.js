@@ -4,17 +4,17 @@ import {Scene,PerspectiveCamera,Vector3} from 'three'
 import {createRival} from '../src/rival.js'
 import {createArms} from '../src/arms.js'
 const mesh=s=>s.children.find(c=>c.isSkinnedMesh)
-test('F10-02/03/04 · 4 athletes × 4 rackets × 3 finishes: finite heads, unchanged geometry, visibility and weights',()=>{
+test('F10-02/03/04 · 4 athletes × 4 rackets × 3 finishes × 5 uniforms: finite heads, unchanged geometry, visibility and weights',()=>{
  const scene=new Scene(),r=createRival(scene)
  for(let i=0;i<4;i++){
   r.setKit(i)
   const g=mesh(scene).geometry
-  for(let j=0;j<4;j++)for(let s=0;s<3;s++){
-    r.setKit(i+4*s+12*j)
+  for(let j=0;j<4;j++)for(let s=0;s<3;s++)for(let u=0;u<5;u++){
+    r.setKit(i+4*s+12*j+48*u)
     const b=mesh(scene)
     assert.ok(b.visible&&!b.material.transparent&&b.material.opacity===1)
     const a=b.geometry.attributes
-    for(const name of ['position','normal','color','skinWeight'])assert.ok(a[name].array.every(Number.isFinite),'invalid '+name+' for '+[i,s,j])
+    for(const name of ['position','normal','color','uv','skinWeight'])assert.ok(a[name].array.every(Number.isFinite),'invalid '+name+' for '+[i,s,j])
     for(const name of ['position','skinWeight','skinIndex'])assert.deepEqual(a[name].array,g.attributes[name].array)
     assert.equal(scene.children.filter(c=>c.isSkinnedMesh).length,1)
   }

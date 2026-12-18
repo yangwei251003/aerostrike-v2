@@ -1,5 +1,11 @@
 # 设计、来源与验证
 
+## 2.1 视觉与体力
+
+封面选用网前拦截，按握柄、虎口与食指位置、挥拍方向检查画面。V 形握拍的参考见 [BWF 一级教练手册](https://www.badminton-israel.co.il/newsNdata/General/CoachEducationBWF/BWF_Coach_Manual_Level_1.pdf#page=107)。原创生成图和三维角色未使用赛事选手肖像。
+
+疲劳同时影响速度和精度的设计参考[羽毛球扣杀疲劳研究](https://pubmed.ncbi.nlm.nih.gov/30958057/)。运动员恢复数值、移动成本和衰减曲线由游戏平衡测试确定，只描述本游戏。详见[本次验证](verification-21.md)。
+
 ## 球路与操控
 
 以米、秒为单位，场地纵向为 Z 轴，正方向朝向玩家。球网位于 Z = 0。双打边线外宽 6.10 米，单打外宽 5.18 米，全长 13.40 米。网高由中央 1.524 米逐渐升至两侧 1.55 米。参阅 [Laws of Badminton 2025](https://worldbadminton.com/laws/rules_2025.htm)。本版按策划采用标准 15 分三局两胜和单机短局。发球高度、过网、压线和重发均有简化。

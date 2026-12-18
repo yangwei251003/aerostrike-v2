@@ -13,12 +13,22 @@ const mix=(a,b,w)=>a+(b-a)*w;
 const span=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t));
 const from=o=>V(o.x,o.y,o.z);
 
-function build(scene,kit){
-  const ctx=builder(),pal=uniform(ctx,kit%12);
+function build(scene,kit,print){
+  const suit=Math.floor(kit/48);kit%=48;
+  const ctx=builder(),pal=uniform(ctx,kit%12,suit);
   head(ctx,kit%4);
   for(let s of [-1,1]){limbs(ctx,s);shoe(ctx,s,pal)}
   racket(ctx,{...pal,base:[0x152136,0x117594,0x7e3029,0x69598e][Math.floor(kit/12)]});
-  return ctx.finish(scene);
+  const built=ctx.finish(scene);
+  if(print&&suit){
+    const mat=built.mesh.material;mat.map=print
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+        'if(vMapUv.y>0.01) diffuseColor.rgb*=mix(vec3(0.084),vec3(1.06),texture2D(map,vMapUv).rgb);')
+    }
+    mat.customProgramCacheKey=()=>'weave-1'
+  }
+  return built;
 }
 function pose(o,p,q,rest=0,scale=1){
   o.quaternion.copy(q);
@@ -113,16 +123,16 @@ function strikePlan(shoulder,neutral,embedded,aim,t,high,soft,serve,reverse,kind
   return [curves(t,handKeys),curves(t,batKeys).normalize()];
 }
 
-export function createRival(scene){
+export function createRival(scene,print=null){
   let kit=0,{mesh,rig}=build(scene,kit),last=null;
   const legs=[{},{}],center=V();
   let previousShot=null,previousTime=1,backhand=false,onset=-.40;
   let old=V(0,0,100),phase=0,speed=0,heading=0,tilt=0,smoothedX=0,smoothedZ=0;
   function setKit(index){
-    const next=((Math.floor(+index||0)%48)+48)%48;
+    const next=((Math.floor(+index||0)%240)+240)%240;
     if(next===kit)return;
     kit=next;
-    const v=build(scene,kit);
+    const v=build(scene,kit,print);
     for(const key of Object.keys(rig)){
       const a=rig[key],b=v.rig[key];b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);
     }
@@ -174,7 +184,7 @@ export function createRival(scene){
     const twist=high?(reverse?1:-1)*(.81*prep-.24*highHit-.65*follow):
       serve?-.38*weight:(reverse?.69:-.48)*weight*smooth(.046,-.14,sec)+(reverse?-.42:.42)*follow;
     const yaw=heading+twist*(1-fall)-fall*direction*.35,hipYaw=heading+twist*.46+.15*lunge;
-    let pitch=.24+.095*sprint+.034*feel-.245*highHit-.43*prep+.37*lunge+.27*follow*swing;
+    let pitch=.24+.095*sprint+.086*feel-.245*highHit-.43*prep+.37*lunge+.27*follow*swing;
     pitch=mix(pitch,1.42,fall)
     const roll=clamp(-smoothedX*.026,-.17,.17)-.32*highHit-direction*lunge*.23;
     const chestQ=Q(pitch,yaw,roll),hipQ=Q(0,hipYaw,0);
@@ -236,9 +246,9 @@ export function createRival(scene){
       }else{
         const d=Math.min(dist,dt*(speed>1.6?12:7.4));
         if(d<dist){fp.x=foot.last.x+dx*d/dist;fp.z=foot.last.z+dz*d/dist}
-        const kick=jump>0||fall>.12?0:smooth(.62,4.5,d/Math.max(.0001,dt));
+        const kick=jump>0||fall>.12?0:smooth(.22,3.3,d/Math.max(.0001,dt));
         foot.clearance=Math.max(foot.clearance-dt*.78,kick*.067);
-        foot.planted=grounded&&foot.clearance<.006&&d<.016;
+        foot.planted=grounded&&foot.clearance<.009&&d<.018;
         foot.heading=mix(foot.heading,legHeading,1-Math.exp(-dt*28));
       }
       fp.y=Math.max(fp.y,.097+foot.clearance);
@@ -272,7 +282,7 @@ export function createRival(scene){
     }
     lead.add(elevation);
     pose(rig.yoke,pelvis.clone().add(elevation),chestQ);
-    const idle=offset(pelvis,-.282,.278+.028*sin(3.17*t)+.085*sin(cycle)*moving,.516-.065*sin(cycle)*moving,hipQ);
+    const idle=offset(pelvis,-.282,.278-.078*feel+(.028+.009*feel)*sin(3.17*t)+.085*sin(cycle)*moving,.516-.065*sin(cycle)*moving,hipQ);
     const shaft0=V(.12+.068*sin(t*2.1),.89,.39+.06*sin(cycle)*moving).applyQuaternion(hipQ).normalize();
     let hand=idle,axis=shaft0;
     if(shot&&contact){

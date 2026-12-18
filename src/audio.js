@@ -320,8 +320,8 @@ export function createAudio() {
     if (!far&&(kind === 'smash' || kind === 'miss')) shot('swipe', -22 + v * 4, -0.19, 1.34, 0.12, 0.044);
   }
 
-  function hit(kind = 'drive', quality = 0.78, side = 'player', pan = 0, back=false, model=0) {
-    if (!onCourt()) return;
+  function hit(kind = 'drive', quality = 0.78, side = 'player', pan = 0, back=false, model=0, tired=0, preview=false) {
+    if (preview?!canPlay():!onCourt()) return;
     if (kind === 'miss') {
       swing('miss', quality);
       return;
@@ -341,14 +341,15 @@ export function createAudio() {
       key,
       hitLevel[key] + (q - 1) * 6 - (ai ? 3.8 : 0),
       p,
-      (.918+.102*q)*(back?1.046:1)*[1,1.027,.965,1.045][model]*(({kill:1.17,dive:.81,jump:.93,block:.85})[kind]||1),
+      (.918+.102*q)*(1-.071*tired)*(back?1.046:1)*[1,1.027,.965,1.045][model]*(({kill:1.17,dive:.81,jump:.93,block:.85})[kind]||1),
       ai ? 0.42 : 0.19,
       0,
       ai ? 7900 : 0,
     );
 
     if (smash) {
-      note(193, 0.142, ai ? -23 : -17, 0, 82, actions);
+      note(193-12*tired, 0.142, (ai ? -23 : -17)-2*tired, 0, 82, actions);
+      if(q>.87)note(682, .039, ai?-32:-25, 0, 302, actions);
       if (!ai) breath(0.85 + 0.15 * q);
     }
     soften(smash ? -7 : -3.1, smash ? 0.41 : 0.243);

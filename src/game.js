@@ -1,3 +1,4 @@
+import {debit,stretchCost,recover,tired} from './endurance.js'
 import {fly,clamp,step} from './flight.js'
 import {players,shots,side,actor,resetActor,kit,legalKit,attributes,stroke,redirect,lane,hand,reach,cost,maxVel,baseType,edge,newStats,chooseContact,move,seedRng} from './rules.js'
 import {newFormat,prepare,recordHit,settle,feed} from './formats.js'
@@ -118,7 +119,7 @@ export class Match{
      this.state='serve';this.elapsed=0
      this.decision={action,kind:'serve',aim:{...this.aims[i]},pressed:this.time,diff:0}
      this.wind(i,'serve',this.service(i),.236)
-     b.shot.back=action==='touch';b.energy=Math.max(0,b.energy-.01)
+     b.shot.back=action==='touch';debit(b,'stroke',cost.serve)
      return true
    }
    if(this.state!=='flight'||this.hitter===i||this.decision||this.failed||b.cool>0)return false
@@ -145,7 +146,7 @@ export class Match{
    const boost=charge>=.999&&b.energy*100>=cost[kind]+2?1:0
    this.plan.c=c;this.decision={action,kind,pressed:this.time,diff,aim,lane:lane(aim.x),boost,locked:eta<=.08}
    this.wind(i,kind,c,eta);this.grip(i,this.decision,c)
-   b.energy=Math.max(0,b.energy-(cost[kind]+2*boost)/100)
+   debit(b,'stroke',cost[kind]+2*boost)
    return true
  }
  wind(i,kind,c,delay){
@@ -156,7 +157,7 @@ export class Match{
  launch(i,c,kind,goal,q,serve=false,feeding=false){
    const {opts:o,decision:d}=this,b=this.actors[i],j=1-i
    const attr=attributes(b,kind),boost=d?.boost||0
-   const power=serve?.85:clamp(.78+.22*q+.04*boost,0,1.04)
+   const power=serve?.85:clamp(.78+.22*q+.04*boost-.045*tired(b.energy),0,1.04)
    const velocity=maxVel[kind]||58
    const budget=serve?Infinity:Math.min(velocity,velocity*.94*power*attr.speed)
    let risk=0
@@ -184,7 +185,7 @@ export class Match{
    this.flips=[false,false]
    if(!this.actors[j].jump&&!this.actors[j].fall)this.actors[j].split=.09
    this.events.push({tick:this.frame,attempt:this.attempt,i,kind:serve?'serve':kind,q,speed,goal:f.target,contact:{x:c.x,y:c.y,z:c.z},energy:b.energy,main:b.main,back:b.shot?.back,diff:d?.diff,changed:!!d?.changed})
-   if(!feeding)this.emit('hit',{side:i,kind:serve?'serve':kind,q,speed,c,boost,back:b.shot?.back,early:d?.diff>.064,diff:d?.diff,changed:d?.changed})
+   if(!feeding)this.emit('hit',{side:i,fatigue:tired(b.energy),kind:serve?'serve':kind,q,speed,c,boost,back:b.shot?.back,early:d?.diff>.064,diff:d?.diff,changed:d?.changed})
    this.decision=null
  }
  resolve(i){
@@ -197,6 +198,7 @@ export class Match{
      if(!i)this.emit('hint','距离不足 · 提前跑位')
      return
    }
+   debit(b,'reach',stretchCost(dr,r,d.kind))
    if(this.opts.mode==='duel'&&this.fmt.attacks===3&&this.hitter===this.server){
      this.emit('hit',{side:i,kind:d.kind,c,q:.65,speed:0,back:b.shot.back,diff:d.diff})
      this.point(this.server,'三拍防守成功');return
@@ -243,6 +245,7 @@ export class Match{
        }
      }
    }
+   if(b.energy<.29&&action==='attack'&&c?.y>1.95&&abs(c.z)>2&&r()<.52)action=abs(opp.z)>3.5?'touch':'long'
    this.aims[i]=aim
    this.press(action,0,i)
  }
@@ -257,16 +260,14 @@ export class Match{
    const extra=r.gameOver&&!r.final&&!this.training
    for(let i=0;i<2;i++){
      const b=this.actors[i]
-     b.energy=Math.min(1,b.energy+.08)
      if(!r.recovered)r.recovered=[]
-     r.recovered.push(b.energy)
-     if(extra)b.energy=Math.min(1,b.energy+.35)
+     r.recovered.push(recover(b,extra))
      if(this.bot(i)){
        this.confirm[i]=true
        if(!this.opts.fixed&&(b.swaps||extra)&&b.reserve===1&&this.events.slice(-8).filter(e=>e.i!==i&&e.kind==='drive').length>=2)this.switches[i]=true
      }
    }
-   this.log.push({seed:this.roundSeed,version:2,set:this.history.length+1-+(r.gameOver&&!this.training&&this.history.length>0),round:this.round,attempt:this.attempt,score:this.score.slice(),w:r.w,reason:r.reason,late:this.late,energy:this.actors.map(b=>b.energy),rackets:this.actors.map(b=>b.main),tick:this.frame})
+   this.log.push({seed:this.roundSeed,version:2,set:this.history.length+1-+(r.gameOver&&!this.training&&this.history.length>0),round:this.round,attempt:this.attempt,score:this.score.slice(),w:r.w,reason:r.reason,late:this.late,energy:this.actors.map(b=>b.energy),work:this.actors.map(b=>({...b.work})),rackets:this.actors.map(b=>b.main),tick:this.frame})
    this.result={...r,net,out,win:r.w===0}
    this.server=mode==='predict'?1-this.server:this.training?1:r.w
    this.state='point';this.elapsed=0;this.plan=null;this.decision=null

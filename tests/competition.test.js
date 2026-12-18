@@ -56,13 +56,13 @@ test('F02-01 F10-01 F20-04/05 · deterministic across draw cadence, no cosmetic 
 })
 test('F02-02 F18-02..09 F19-03..08 · committed points, recovery, ends and two racket slots',()=>{
  const m=std()
- m.score=[14,13];m.p.energy=.4;m.a.energy=.87;m.point(0);ok(!m.point(0));eq(m.games,[1,0]);near(m.p.energy,.83);near(m.a.energy,1)
+ m.score=[14,13];m.p.energy=.4;m.a.energy=.87;m.point(0);ok(!m.point(0));eq(m.games,[1,0]);near(m.p.energy,.8328212259335213);near(m.a.energy,1)
  eq(m.pointTime,20);m.confirmBreak(0);m.tick();eq(m.state,'point')
  m.confirmBreak(1);m.tick();eq(m.server,0);eq(m.side,1);eq(m.score,[0,0]);eq(m.ends,1)
  for(let i=0;i<5;i++){m.point(0);ok(!m.point(0));m.next()}
  eq(m.log.filter(x=>x.set===2).length,5)
  m.score=[12,14];score(m,1);eq(m.games,[1,1]);eq(m.ends,0);eq(m.server,1)
- m.score=[7,7];m.p.energy=.43;ok(!m.swap(0));m.point(0);eq(m.ends,1);near(m.p.energy,.51)
+ m.score=[7,7];m.p.energy=.43;ok(!m.swap(0));m.point(0);eq(m.ends,1);near(m.p.energy,.517730534142402)
  m.swap(0);m.swap(0);m.swap(1)
  eq(m.p.main,0);eq(m.a.main,0);eq(perspective(m,0).switches,[false])
  m.next();eq(m.a.main,1);eq(m.a.swaps,0);eq(m.p.swaps,1)
@@ -95,18 +95,20 @@ test('F14-04..07 F15-01..09 F17-01..05 · height, reach, grip and special shot b
  eq(dive(.4,{d:1.31}),'block')
 })
 test('F16-01..07 F17-06/07 · sprint debit / no passive recharge / conservation',()=>{
- const b=actor(kit());b.energy=.8
+ const b=actor(kit());b.z=3;b.energy=.8
  for(let i=0;i<288;i++)move(b,0,{}, {KeyD:true,ShiftLeft:true},false,step)
- near(b.energy,.72)
+ near(b.work.metres,3.19)
+ ok(b.work.travel>4&&b.work.travel<4.38);near(b.energy,.8-b.work.travel/100)
+ const stopped=b.energy
  for(let i=0;i<60;i++)move(b,0,{x:b.x,z:b.z},{},true,step)
- near(b.energy,.72)
- eq(['serve','net','block','lift','drop','clear','drive','kill','smash','jump','dive'].map(k=>cost[k]),[1,1,1,2,2,3,3,4,6,10,14])
- const m=std();m.p.energy=.78;m.point(0);near(m.p.energy,.86);m.point(0);near(m.p.energy,.86)
+ near(b.energy,stopped)
+ eq(['serve','net','block','lift','drop','clear','drive','kill','smash','jump','dive'].map(k=>cost[k]),[1,1.2,1.5,2.5,2.1,3.3,3.6,5.5,9,14,18])
+ const m=std();m.p.energy=.78;m.point(0);near(m.p.energy,.85);m.point(0);near(m.p.energy,.85)
  for(const action of ['jump','dive','drive']){
   const m=std();m.state='flight';m.hitter=1;m.flight={end:1,frames:[],target:{z:-3},at:()=>({})}
   const c={x:m.p.x,y:action==='jump'?2.6:action==='dive'?.42:1.12,z:m.p.z-(action==='dive'?1.5:.5),t:.194}
   m.plan={c,x:m.p.x,z:m.p.z};ok(m.press(action,+(action==='drive')))
-  const e=(action==='drive'?.95:action==='jump'?.9:.86);near(m.p.energy,e)
+  const e=(action==='drive'?.944:action==='jump'?.86:.82);near(m.p.energy,e)
   m.p.x+=2;m.resolve(0);ok(m.failed);near(m.p.energy,e)
   if(action==='dive'){near(m.p.cool,.194+.12+.9)}
   m.rollback();near(m.p.energy,1);eq(m.state,'ready')
@@ -141,14 +143,14 @@ test('F14-02/03 F23-04 · one input per tick, priorities and stale action isolat
  const m=std();m.state='flight';m.hitter=1;m.flight={end:1,frames:[],target:{z:-3},at:()=>({})}
  m.plan={c:{x:m.p.x,y:2.51,z:m.p.z-.45,t:.203},x:m.p.x,z:m.p.z}
  for(const k of ['long','touch','attack','drive','jump','dive'])m.request(k)
- m.flush();eq(m.decision.kind,'jump');near(m.p.energy,.9)
- m.request('attack');m.flush();eq(m.decision.kind,'jump');near(m.p.energy,.9)
+ m.flush();eq(m.decision.kind,'jump');near(m.p.energy,.86)
+ m.request('attack');m.flush();eq(m.decision.kind,'jump');near(m.p.energy,.86)
 })
 test('F14..17 · actual stamina, recovery and late lockout at both seats',()=>{
  for(const i of [0,1])for(const [action,kind,y,d,z,energy,remain] of [
-  ['attack','kill',2,.52,1.2,40,36],['attack','smash',2,.52,2,40,34],['jump','jump',2.35,.63,2,25,15],
-  ['dive','dive',.12,1.75,1,30,16],['dive','dive',.65,1.75,1,30,16],
-  ['drive','drive',1.38,.7,2,0,0],['dive','block',.53,1,2,28,27]
+  ['attack','kill',2,.52,1.2,40,34.5],['attack','smash',2,.52,2,40,31],['jump','jump',2.35,.63,2,25,11],
+  ['dive','dive',.12,1.75,1,30,12],['dive','dive',.65,1.75,1,30,12],
+  ['drive','drive',1.38,.7,2,0,0],['dive','block',.53,1,2,28,26.5]
  ]){
    const m=std(),s=side(i),b=m.actors[i]
    b.energy=energy/100;b.x=0;b.z=(z+d)*s
@@ -163,7 +165,7 @@ test('F14..17 · actual stamina, recovery and late lockout at both seats',()=>{
    }
  }
  const m=std();m.score=[14,12];m.p.energy=.4;m.a.energy=.87;m.point(0)
- near(m.result.recovered[0],.48);near(m.result.recovered[1],.95);near(m.p.energy,.83);near(m.a.energy,1)
+ near(m.result.recovered[0],.4928212259335213);near(m.result.recovered[1],.94);near(m.p.energy,.8328212259335213);near(m.a.energy,1)
 })
 test('F01 · both perspectives preserve final games, point events and timeout immunity',()=>{
  for(const [games,score,order,expected] of [[[0,1],[14,14],'0100',[1,1]],[[0,1],[19,19],'11',[0,2]],[[1,1],[20,20],'0',[2,1]],[[0,0],[20,20],'1',[0,1]]]){

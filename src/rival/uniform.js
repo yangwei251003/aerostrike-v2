@@ -15,9 +15,14 @@ function sample(profile,y){
   return a.map((v,j)=>v+(b[j]-v)*t);
 }
 const band=n=>Array.from({length:n+1},(_,i)=>i/n);
-export function uniform(ctx,index){
+export const shirts=[
+ null,[0xf32e27,0x990f29,0xffca7a,0x121823,0xff6845],
+ [0x21d7cb,0x00649d,0xbfeffe,0x0e1934,0x55cfff],
+ [0xad70ff,0x4520af,0xff90db,0x1d163e,0xdb95ff],
+ [0xf9a318,0xf24325,0xffed9f,0x201a2b,0xfda03b]]
+export function uniform(ctx,index,suit=0){
   const {loft,strand,ball}=ctx;
-  const [base,deep,main,dark,flame]=kits[index%4];const spark=[main,0x3deced,0xf98c58][Math.floor(index/4)]||main;
+  const [base,deep,main,dark,flame]=shirts[suit]||kits[index%4];const spark=[main,0x3deced,0xf98c58][Math.floor(index/4)]||main;
   const bone='torso';
   // Seam-to-seam contour from the split hem to the neckline.
   const profile=[
@@ -55,7 +60,10 @@ export function uniform(ctx,index){
     const fold=sin(82*y+3*cos(a*3+11*y)),shade=1+.12*fold*smooth(.32,0,y)+.06*sin(15*a+y*6);
     const raise=smooth(.306,.536,y)*smooth(-.022,-.171,x);
     const weights=raise>0?['torso','yoke',raise]:['torso','hips',smooth(.207,.046,y)*.83];
-    return [x,h,z,c.multiplyScalar(shade),weights];
+    const u=.5+.487*gx*(f>0?1:-1),v=.04+.91*r;
+    const print=suit===2?[1-u,v]:suit===3?[v,1-u]:suit===4?[1-u,1-v]:[u,v];
+    if(suit)c.lerp(C(base),.39);
+    return [x,h,z,c.multiplyScalar(shade),weights,suit?print:undefined];
   });
   // Vary the collar depth anatomically and carry the material around to the nape.
   loft(bone,34,[-1,-.4,0,.24,.78,1],(t,a)=>{

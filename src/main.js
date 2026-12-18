@@ -1,13 +1,18 @@
 import {connect,defaultServer} from './online.js'
 import {Remote} from './sync.js'
 import {weekly,challenge,lessons,guidance,bestOf} from './formats.js'
-import {extra,names,keys,paint,validSkin,acquire,safe} from './interface.js'
+import {extra,names,keys,validSkin,acquire,safe} from './interface.js'
 import {Match,players,shots,rackets,kit,caps,modes} from './game.js'
 import {Replay} from './replay.js'
 import {step,clamp} from './flight.js'
 import {createView} from './view.js'
 import {createAudio} from './audio.js'
-import cover from './cover.png'
+import cover from './art/intercept.png'
+import still from './art/shuttle.png'
+import {mount,detach,command} from './studio.js'
+import {catalog} from './atelier.js'
+import {squad,workshop,afterAction,pointWork,staminaHud,breakdown} from './presentation.js'
+import {tired} from './endurance.js'
 import title from './title.ttf'
 
 const $=s=>document.querySelector(s),el=id=>document.getElementById(id)
@@ -18,12 +23,17 @@ const ui=el('overlay'),section=$('section'),court=el('court'),audio=createAudio(
 const face=new FontFace('Barlow','url('+title+')')
 document.fonts.add(face);face.load()
 el('poster').style.backgroundImage='url('+cover+')'
+
 const dataKey='aerostrike-v2'
 let old={}
 try{old=JSON.parse(localStorage.getItem(dataKey))||{}}catch{}
-const opt={level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,assist:true,
+const opt={level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,assist:true,
   help:true,sfx:.9,music:.5,trail:true,quality:2,fov:64,sens:1,...old.opt}
 const rec={items:[],book:{},stamps:[],quick:0,online:0,games:0,wins:0,speed:0,best:0,tours:0,perfect:0,...old.rec}
+for(const [k,list] of Object.entries(catalog))if(!Number.isInteger(opt[k])||!list.names[opt[k]])opt[k]=0
+if(!validSkin(opt.skin,rec))opt.skin=0
+let tab='suit',draft={},wearFrom='',lastBreath=-5
+const rendered=()=>tryOn?{...opt,...draft,plain:false}:opt
 const save=()=>{try{localStorage.setItem(dataKey,JSON.stringify({opt,rec}))}catch{}}
 const sync=()=>{
   const b=players[opt.rival]
@@ -44,7 +54,7 @@ addEventListener('hashchange',()=>{
     code=id;endpoint=p.get('server')||defaultServer;serverError='';modal('online')
  }
 })
-const myKit=()=>kit(opt.player,opt.main,opt.reserve,tryOn?preview:validSkin(opt.skin,rec)?opt.skin:0)
+const myKit=()=>kit(opt.player,opt.main,opt.reserve,tryOn?draft.skin:validSkin(opt.skin,rec)?opt.skin:0,tryOn?draft.suit:opt.suit)
 let freeze=false,film,restore
 
 const icon=s=>'<svg><use href="#'+s+'"/></svg>'
@@ -52,16 +62,21 @@ const btn=(op,label,style='soft')=>'<button class="'+style+'" data-op="'+op+'">'
 const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
 const choose=(op,a,b,active=false)=>btn(op,a+'<small>'+b+'</small>','option'+(active?' active':''))
 const grid=items=>'<div class="records">'+items.map(([v,k])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join('')+'</div>'
-const range=(s,k,a=0,b=100,v=100)=>row(s,'<input aria-label="'+s+'" type="range" data-k="'+k+'" data-v="'+v+'" min="'+a+'" max="'+b+'" value="'+Math.round(opt[k]*v)+'">')
+const unit=(k,n)=>n+(k==='fov'?'°':'%')
+const range=(s,k,a=0,b=100,v=100)=>row(s,'<output>'+unit(k,Math.round(opt[k]*v))+'</output><input aria-label="'+s+'" type="range" data-k="'+k+'" data-v="'+v+'" min="'+a+'" max="'+b+'" value="'+Math.round(opt[k]*v)+'">')
 const toggle=(s,k)=>row(s,btn(k,opt[k]?'开启':'关闭',''))
 const primary=(o,s)=>btn(o,s,'primary')
 const closeButton='<button class="exit" aria-label="返回" data-op="back">'+icon('close')+'</button>'
 function modal(p){
+   const same=pane===p,scroll=same?section.scrollTop:0,focused=same?document.activeElement?.dataset?.op:null
    if(!pane)prev=document.activeElement
+   if(p!=='wear'&&p!=='kit')detach()
+   section.dataset.page=p
+   section.classList.toggle('hasBay',p==='kit'||p==='wear')
    pane=p;show('overlay',true)
    let h='',tag='',body=''
    section.classList.toggle('wide',['kit','more','rules','analysis'].includes(p))
-   const custom=extra(p,{opt,rec,game,btn,row,choose,primary,toggle,range,room,i:seat,preview,week,endpoint,code,bind,net,err:serverError})
+   const custom=p==='kit'?squad(opt):p==='wear'?workshop(opt,draft,tab,rec,room):extra(p,{opt,rec,game,btn,row,choose,primary,toggle,range,room,i:seat,preview,week,endpoint,code,bind,net,err:serverError})
    if(custom){[tag,h,body]=custom}
    else if(p==='level'){
     tag='SELECT RIVAL';h='选择对手'
@@ -72,7 +87,7 @@ function modal(p){
    }else if(p==='help'){
     tag='CONTROLS';h='打好第一拍'
     body='<p>左键发长球。来球白圈收成绿色时点按回球。想加力，可在显示「等待来球」时按住，绿圈时松开。</p>'+
-      row('<kbd>鼠标</kbd> 或 <kbd>方向键</kbd>','指定左右落点，上深下浅')+
+      '<div class="callout">稳住回合能省体力。急转、冲刺与极限伸展额外扣点，杀球 −9、跳杀 −14、鱼跃 −18。低于 25 点不跳杀，低于 30 点不能鱼跃。每分按球员恢复，低体力时额外回气。</div>'+row('<kbd>鼠标</kbd> 或 <kbd>方向键</kbd>','指定左右落点，上深下浅')+
       row('<kbd>左键</kbd> / <kbd>J</kbd>','长发球 · 高远 · 挑后场')+
       row('<kbd>右键</kbd> / <kbd>K</kbd>','短发球 · 吊球 · 搓网前')+
       row('<kbd>空格</kbd> / <kbd>L</kbd>','高球扣杀 · 中球平抽 · 低球救起')+
@@ -96,19 +111,21 @@ function modal(p){
     body=grid([[rec.games,'标准赛完赛'],[rec.quick,'快速对战'],[rec.online,'好友赛完赛'],[rec.wins,'标准赛胜场'],[rec.onlineWins||0,'好友赛胜场'],[rec.tours,'巡回赛冠军'],[rec.speed,'最高球速 km/h'],[rec.best,'最长回合 · 拍'],[rec.perfect,'精准击球']])+(rec.recent||[]).slice(0,4).map(x=>row(x.void?'无结果':x.win?'胜':'负',x.score.join(' – ')+'　'+safe(x.reason))).join('')+'<p>战绩保存在当前浏览器。专项训练不计入比赛记录。</p>'+primary('back','返回')
    }else if(p==='options'){
     tag='SETTINGS';h='比赛设置'
-    body=range('击球','sfx')+range('场馆','crowd')+range('提示','cue')+range('音乐','music')+range('镜头动感','motion')+range('垂直视角','fov',55,82,1)+range('瞄准灵敏度','sens',60,155)+
-      toggle('临场变线 · 跨区消耗 2 点','feint')+toggle('两次点按蓄力','twoTap')+toggle('单按冲刺 · 松开方向键结束','sticky')+toggle('强制默认涂装','plain')+btn('keys','自定义击球按键')+toggle('辅助跑位','assist')+row('球路提示与小地图',btn('helpToggle',opt.help?'开启':'关闭',''))+toggle('球速拖影','trail')+
-      row('画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+primary('back','完成')
+    body='<div class="settings"><div><h3>音量与镜头</h3>'+
+      range('击球','sfx')+range('场馆','crowd')+range('提示','cue')+range('音乐','music')+range('镜头动感','motion')+range('垂直视角','fov',55,82,1)+range('瞄准灵敏度','sens',60,155)+
+      row('画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+
+      '</div><div><h3>操控与辅助</h3>'+
+      toggle('临场变线 · 跨区消耗 2 点','feint')+toggle('两次点按蓄力','twoTap')+toggle('单按冲刺 · 松开方向键结束','sticky')+toggle('辅助跑位','assist')+row('球路提示与小地图',btn('helpToggle',opt.help?'开启':'关闭',''))+toggle('球速拖影','trail')+toggle('统一默认外观','plain')+btn('keys','自定义击球按键')+'</div></div>'+primary('back','完成')
    }else if(p==='pause'){
     tag='TIME OUT';h='暂停'
     body=game?.opts.online?primary('resume','继续 · 比赛仍在进行')+btn('retire','退出比赛'):primary('resume','继续比赛')+(film?.available?btn('playback','回看最近几拍　R'):'')+btn('help','操作指南')+btn('options','比赛设置')+btn('reset','重新开始本场')+btn('home','返回主菜单')
    }else if(p==='analysis'){
-    tag='RALLY REVIEW   /   V2';h='逐分复盘'
+    tag='RALLY REVIEW   /   2.1';h='逐分复盘'
     const rows=game.log.slice().reverse().slice(pageIndex*8,pageIndex*8+8)
     const [advice]=guidance(game)
-    body='<p>'+advice+'　下列体力为判分恢复后的数值。</p>'+rows.map(z=>row(
+    body='<p>'+advice+'　右侧体力已计入恢复。</p>'+rows.map(z=>row(
        '第 '+z.set+' 局　'+z.score.join('–')+'　'+(z.w?'失':'得'),
-       '<small>'+safe(z.reason)+'　'+rackets[z.rackets[0]]+'　'+Math.round(z.energy[0]*100)+'%</small>')).join('')+
+       '<small>'+safe(z.reason)+'　'+rackets[z.rackets[0]]+'　'+Math.round(z.energy[0]*100)+'%</small>')+breakdown(z)).join('')+
       (pageIndex?btn('newer','较新八分'):'')+((pageIndex+1)*8<game.log.length?btn('older','更早八分'):'')+
       (!game.opts.online?btn('retryLesson','练同类喂球'):'')+primary('summary','回到结算')
    }else if(p==='summary'){
@@ -121,19 +138,24 @@ function modal(p){
      (game.history.length?row('各局比分',game.history.map(z=>z.join('–')).join('　')):'')+
      (game.opts.mode==='predict'?row('预测星数',game.fmt.stars.join('　:　')):'')+
      grid([[s.best,'最长相持'],[s.speed,'最高 km/h'],[s.smash,'杀球'],[s.hits,'回球'],[Math.round(s.perfect/Math.max(1,s.hits)*100)+'%','精准率'],[s.errors,'失误']])+
-     '<p>'+safe(game.result.reason)+'　'+advice+'</p>'+
+     afterAction(game)+'<p>'+safe(game.result.reason)+'　'+advice+'</p>'+
      (online?(room?primary('again',room.again[seat]?'等待对方同意…':room.again[1-seat]?'同意再战':'邀请再战')+(room.again.some(Boolean)?btn('decline','取消再战'):''):btn('online','重新连接')):
       tour&&win&&stage<3?primary('advance','下一站 · '+players[stage+1].name):tour&&win?primary('t0','再战巡回赛'):primary('reset','再来一场'))+
      (game.log.length&&game.opts.mode!=='coop'?btn('analysis','逐分复盘'):'')+(film?.available?btn('playback','慢放最近几拍'):'')+(!online?btn('retryLesson','练这一拍')+btn('reselect','换人再战'):'')+btn('home','返回主菜单')
    }else{
     tag='GRAPHICS';h='无法进入球场';body='<p>请使用支持 WebGL 2 的桌面浏览器，并开启硬件加速。</p>'+btn('home','返回')
    }
-   section.innerHTML=(p==='summary'?'':closeButton)+'<div class="tag">'+tag+'</div><h2>'+h+'</h2>'+body
-   section.scrollTop=0
-   if(!section.contains(document.activeElement))section.querySelector('.primary,.option')?.focus({preventScroll:true})
+   const art=['drill','week','learn','tour','more','online','lobby','help','stats','level','goal','trainingEnd'].includes(p)
+   section.innerHTML=(p==='summary'?'':closeButton)+'<div class="heading'+(art?' still':'')+'"><div class="tag">'+tag+'</div><h2 id="dialogTitle">'+h+'</h2></div>'+body
+   if(art){const img=new Image();img.src=still;img.alt="";section.querySelector(".heading").prepend(img)}
+   section.scrollTop=scroll
+   if(p==='wear'||p==='kit')mount(el('turntable'),p==='kit'?'suit':tab,p==='kit'?opt:{...opt,...draft},()=>audio.hit('drive',.94,'player',0,false,opt.main,0,true))
+   section.querySelectorAll('button').forEach(b=>{if(b.classList.contains('selected')||b.classList.contains('active'))b.setAttribute('aria-pressed','true')})
+   const aim=focused&&[...section.querySelectorAll('button')].find(v=>v.dataset.op===focused)
+   ;(aim||section.querySelector('.tabs .selected,.pro.selected,.primary,.option,.exit'))?.focus({preventScroll:true})
 }
 function close(){
-  pane='';show('overlay',false);section.innerHTML=''
+  detach();pane='';show('overlay',false);section.innerHTML=''
   if(scene==='menu'&&prev?.focus)prev.focus({preventScroll:true})
 }
 function back(){
@@ -141,7 +163,7 @@ function back(){
   if(pane==='analysis')return modal('summary')
   if(pane==='kit'||pane==='rules'||pane==='wear'||pane==='acquire'){
     if(pane==='acquire')return modal('wear')
-    if(pane==='wear')return modal('kit')
+    if(pane==='wear')return wearFrom?modal(wearFrom):close()
     if(room)return modal('lobby')
   }
   if(pane==='lobby')return cmd('leave')
@@ -206,7 +228,7 @@ function finish(d){
 }
 async function start(mode='single',level=opt.level,feed=0){
   if(transit)return
-  transit=true;close();show('loading',true);scene='enter';stage=level
+  transit=true;close();show('loading',true);scene='enter';stage=level;lastBreath=-5
   await face.loaded.catch(()=>{})
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
   try{
@@ -219,7 +241,7 @@ async function start(mode='single',level=opt.level,feed=0){
     release();hideTime=flash=0;last=performance.now();debt=0
     audio.mode('play');show('hud',true)
     identify()
-    view.draw(game,opt,.016,true)
+    view.draw(game,rendered(),.016,true)
     updateHud(null);show('menu',false);scene='play';last=performance.now()
     document.activeElement?.blur()
   }catch(e){
@@ -238,19 +260,19 @@ function playback(){
 }
 function replayTick(dt){
  const f=film.step(dt,(ev,d,s)=>{
-   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1));view.impact(d)}
+   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1),d.back, (d.side?s.a:s.p).main,d.fatigue);view.impact(d)}
    if(ev==='swing'&&!d.i)audio.swing(d.s.kind,.72)
    if(ev==='net')audio.net()
    if(ev==='land')audio.land()
  })
- view.draw(f,opt,dt*.52)
+ view.draw(f,rendered(),dt*.52)
  $('#replay div').style.transform='scaleX('+film.fraction+')'
  if(film.ended)endReplay()
 }
 function endReplay(){
  if(scene!=='replay')return
  show('replay',false);show('hud',true);scene=restore
- view.draw(game,opt,.016,true);last=performance.now()
+ view.draw(game,rendered(),.016,true);last=performance.now()
  if(scene==='pause'){audio.mode('pause');modal('pause')}
  if(scene==='over'){audio.mode('end');modal(['learn','week'].includes(game.opts.mode)?'trainingEnd':'summary')}
 }
@@ -263,7 +285,7 @@ function events(ev,d){
    html('pace','')
  }else if(ev==='hit'){
    if(!d.side){pressed='';game.charge=0}
-   audio.hit(d.kind,d.q,side(d.side),view.pan(d.c),d.back,game.actors[d.side].main);view.impact(d)
+   audio.hit(d.kind,d.q,side(d.side),view.pan(d.c),d.back,game.actors[d.side].main,d.fatigue);view.impact(d)
    if(Number.isFinite(d.speed)&&d.speed)html('pace',Number(d.speed)+'<small>KM/H</small>')
    if(!d.side&&!d.feeding){
      if(d.kind!=='serve')toast((d.back?'反手':'正手')+shots[d.kind]+'<small>'+(d.changed?'变线命中':d.boost>.62?'蓄力命中':d.q>.89?'精准':Math.abs(d.diff)>.064?d.early?'偏早':'偏晚':'伸展回球')+'</small>')
@@ -276,7 +298,7 @@ function events(ev,d){
  else if(ev==='point'){
    pressed='';game.charge=0
    audio.score(...game.score);audio.point(d.win,d.final,game.rally)
-   if(game.rally>9)audio.breath(.68)
+   if(game.rally>9||game.p.energy<.58)audio.breath(.43+.53*tired(game.p.energy))
    text('verdict',d.win?'你得分':'对手得分')
    text('reason',d.reason+'　/　'+game.rally+' 拍')
    el('win').style.borderColor=d.win?'var(--lime)':'#fd755a'
@@ -319,8 +341,10 @@ function updateHud(q){
  text('status',m.drill?'训练累计　'+m.stats.hits+' 次回球':!m.training&&['standard','tour','single','zones'].includes(m.opts.mode)&&high>=m.opts.goal-1&&!m.result?.gameOver?(tied?(high===caps[m.opts.goal]-1?'下一分决胜':'平分'):(leader?'对方':'我方')+(m.games[leader]===m.need-1&&m.need===2?'赛点':'局点')):'')
  html('count',m.rally+'<small>RALLY</small>')
  show('win',point);show('energy',!point&&guide);show('map',guide&&!point)
- text('assist',m.opts.assist?'辅助跑位':'手动跑位')
- $('#energy i').style.transform='scaleX('+m.p.energy+')'
+ staminaHud(m)
+ if(!point&&m.state==='flight'&&m.p.energy<.46&&m.time-lastBreath>2.6+m.p.energy*2&&!m.decision&&m.eta>.28){
+    audio.breath(.36+.36*tired(m.p.energy));lastBreath=m.time
+ }
  if(guide&&!point)map()
  show('guide',!point&&guide)
  if(guide)html('guide',serve&&!m.server&&!m.feeding?'<b>你发球</b><kbd>左键</kbd> 长球 <kbd>右键</kbd> 短球　·　移动鼠标瞄准':
@@ -394,9 +418,20 @@ function cmd(o){
     if(k!=='player'&&opt[other]===+n)opt[other]=opt[k]
     opt[k]=+n;save();modal('kit')
  }
- else if(o==='wear'){preview=opt.skin;modal('wear')}
- else if(o.startsWith('skin-')){preview=+o.at(-1);modal('wear')}
- else if(o==='equip'){if(validSkin(preview,rec))opt.skin=preview;save();modal('kit')}
+ else if(o==='wear'){
+   wearFrom=pane==='kit'||pane==='week'?pane:''
+   draft=Object.fromEntries(Object.keys(catalog).map(k=>[k,opt[k]]));preview=draft.skin;tab='suit';modal('wear')
+ }
+ else if(o.startsWith('scene-'))command(o.slice(6))
+ else if(o.startsWith('tab-')){tab=o.slice(4);modal('wear')}
+ else if(o.startsWith('look-')){draft[tab]=+o.slice(5);preview=draft.skin;modal('wear')}
+ else if(o==='equip'){
+   if(validSkin(draft.skin,rec)){
+     Object.assign(opt,draft,{plain:false});save()
+     if(wearFrom)modal(wearFrom);else close()
+     banner('已应用整套搭配');setTimeout(()=>{if(!room)banner('')},1400)
+   }
+ }
  else if(o==='try'){if(!room){tryOn=true;start('drill',0,0)}else modal('kit')}
  else if(o==='acceptSkin'){acquire(preview,rec);save();modal('wear')}
  else if(o.startsWith('bind-')){bind=o.slice(5);modal('keys')}
@@ -443,7 +478,7 @@ function cmd(o){
 }
 document.addEventListener('input',e=>{
  const {k,v}=e.target.dataset
- if(k){opt[k]=e.target.value/v;sync();save()}
+ if(k){opt[k]=e.target.value/v;e.target.previousElementSibling.textContent=unit(k,e.target.value);sync();save()}
 })
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
@@ -477,7 +512,12 @@ window.addEventListener('keydown',e=>{
    bind='';modal('keys');return
  }
  if(e.target.tagName==='INPUT'&&k!=='Escape')return
- if(scene==='play'&&(/^(Arrow|Space|Tab)/.test(k)))e.preventDefault()
+ if(k==='Tab'&&pane){
+    const list=[...section.querySelectorAll('button:not([disabled]),input,canvas[tabindex]')]
+    if(list.length){e.preventDefault();list[(list.indexOf(document.activeElement)+(e.shiftKey?-1:1)+list.length)%list.length].focus()}
+    return
+ }
+ if(scene==='play'&&!pane&&(/^(Arrow|Space|Tab)/.test(k)))e.preventDefault()
  if(e.repeat||transit)return
  audio.unlock()
  if(scene==='replay'){if(k==='Escape'||k==='KeyR')endReplay();return}
@@ -529,7 +569,7 @@ function advance(dt){
  flash*=Math.exp(-dt*23)
  while(debt>=step&&scene==='play'){m.tick();film.capture(m);debt-=step}
  m.aimTarget=opt.help&&!m.feeding&&(!m.server&&!m.flight||m.incoming)&&m.state!=='point'?m.aimFor(m.decision?.action||pressed||(!m.flight?'long':'attack'),!m.flight):null
- const q=view.draw(m,opt,dt,m.state==='ready'&&m.elapsed<dt+.001)
+ const q=view.draw(m,rendered(),dt,m.state==='ready'&&m.elapsed<dt+.001)
  updateHud(q)
 }
 function loop(now){
@@ -557,7 +597,7 @@ function hudInfo(m){
  let t=''
  const names=['左','右']
  if(m.need===2)t='局数 '+m.games.join(' : ')+'　'+(m.ends?'乙区':'甲区')+'\n'
- t+=rackets[m.p.main]+' · '+Math.round(m.p.energy*100)+'%　对手 '+rackets[m.a.main]
+ t+='我方 '+rackets[m.p.main]+'　/　对手 '+rackets[m.a.main]
  text('equip',t)
  let task=''
  if(o.mode==='zones'){
@@ -573,6 +613,7 @@ function hudInfo(m){
  html('task',task)
  if(point){
    const left=Math.max(0,m.pointTime-m.elapsed)
+   html('work',pointWork(m.p))
    const swapping=o.mode==='learn'&&o.feed===5
    const may=left>0&&(swapping||!m.result.final&&!m.training)
    const swap=m.switches?.[0]
@@ -608,8 +649,9 @@ function networkEvent(p){
      banner('')
      if(finishedId===p.game&&scene==='over'){modal('summary');return}
      finishedId=p.game
-     const v=p.final
-     game.result={...game.result,final:true,win:v.w===seat||v.w==='both',void:v.w===-1,reason:v.reason}
+     const v=p.final,win=v.w===seat||v.w==='both'
+     const reason=['主动退赛','掉线判负'].includes(v.reason)?(win?'对手':'我方')+v.reason:v.reason
+     game.result={...game.result,final:true,win,void:v.w===-1,reason}
      finish(game.result)
    }
    return
@@ -623,7 +665,7 @@ function networkEvent(p){
    }
    const first=game.frame<0||p.state.attempt!==game.attempt
    if(!game.apply(p.state))return
-   if(first){identify();view.draw(game,opt,.016,true);updateHud(null)}
+   if(first){identify();view.draw(game,rendered(),.016,true);updateHud(null)}
    for(let [e,d] of p.events)events(e,d)
    if(game.state!=='over')film.capture(game)
 
@@ -657,7 +699,6 @@ function networkTick(dt){
  if(pressed&&m.incoming)m.charge=clamp((m.time-heldSince)/.38)
  m.advance(dt);flash*=Math.exp(-dt*23)
  m.aimTarget=opt.help&&!m.feeding&&(m.incoming||m.state==='ready'&&!m.server)?m.aimFor(m.decision?.action||pressed||(!m.flight?'long':'attack'),!m.flight):null
- const q=view.draw(m,opt,dt)
+ const q=view.draw(m,rendered(),dt)
  updateHud(q)
 }
-

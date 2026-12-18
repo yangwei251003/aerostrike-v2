@@ -103,7 +103,7 @@ export class Room {
      if(p.op==='ready'){
        if(p.revision!==this.revision)return
        if(p.ready&&(!legalKit(p.kit)||!this.seats[1-i].live))return sendError(c,'等待两名选手到齐并选择两支不同型号的球拍')
-       if(p.ready)b.kit=kit(p.kit.player,p.kit.main,p.kit.reserve,[0,1,2].includes(p.kit.skin)?p.kit.skin:0)
+       if(p.ready)b.kit=kit(p.kit.player,p.kit.main,p.kit.reserve,p.kit.skin,p.kit.suit)
        b.feint=!!p.feint;b.ready=!!p.ready
        if(this.seats.every(b=>b.ready&&b.live)){
          if(this.status!=='countdown'){this.status='countdown';this.until=now+3000}
@@ -163,7 +163,7 @@ export class Room {
      if(this.final||this.status==='ended')state.log=review(m,i)
      state.ack=b.seq
      if(i===1&&this.mode==='predict'&&state.result)state.result.reason=state.result.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜')
-     out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n])=>n!=='over').map(e=>this.mode==='coop'&&e[0]==='point'?e:eventFor(e,i))})
+     out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n])=>n!=='over').map(e=>eventFor(e,i,this.mode==='coop'))})
    }
    this.queue=[];this.nextSend=now+32;this.oldPath=m.flight
  }

@@ -3,9 +3,10 @@ export const C=(s,b=1)=>new T.Color(s).multiplyScalar(b), V=(...a)=>new T.Vector
 export const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
 export function smooth(a,b,v){v=clamp((v-a)/(b-a));return v*v*(3-2*v)}
 export function builder(){
-  const pos=[],col=[],tri=[],bi=[],bw=[],joints={},names=[];
+  const pos=[],uv=[],col=[],tri=[],bi=[],bw=[],joints={},names=[];
   const joint=n=>joints[n]??(joints[n]=names.push(n)-1);
-  function point(p,c,b){
+  function point(p,c,b,tex){
+    uv.push(...(tex||[0,0]));
     let [u,v,f]=typeof b=='string'?[b,b,0]:b;
     bi.push(joint(u),joint(v),0,0);bw.push(1-f,f,0,0);
     const color=c.isColor?c:C(c);col.push(color.r,color.g,color.b);
@@ -15,8 +16,8 @@ export function builder(){
     const start=pos.length/3;
     rings.forEach((ring,j)=>{
       for(let i=0;i<n;i++){
-        let [x,y,z,c,bone]=fn(ring,i*tau/n,j,i);
-        point([x,y,z],c,bone||b);
+        let [x,y,z,c,bone,tex]=fn(ring,i*tau/n,j,i);
+        point([x,y,z],c,bone||b,tex);
         if(j){
           const a=start+j*n+i,h=start+j*n+(i+1)%n;
           if(invert)tri.push(a-n,a,h,h,h-n,a-n);
@@ -56,6 +57,7 @@ export function builder(){
   function finish(scene){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     g.setAttribute('color',new T.Float32BufferAttribute(col,3));
     g.setAttribute('skinWeight',new T.Float32BufferAttribute(bw,4));
     g.setAttribute('skinIndex',new T.Uint16BufferAttribute(bi,4));
