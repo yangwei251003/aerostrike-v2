@@ -1,3 +1,4 @@
+import {footwork} from './footwork.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fly,step,height} from '../src/flight.js'
@@ -65,7 +66,7 @@ test('no response, manual footwork, repeated scoring and real match termination'
 test('training: charged impact and non-destructive replay',()=>{
  const film=new Replay()
  const m=new Match({level:0,mode:'drill'},()=>{},rng(41))
- tick(m,()=>m.incoming&&m.eta<=.177)
+ tick(m,()=>{m.keys=footwork(m);return m.incoming&&m.eta<=.177})
  assert.ok(m.press('attack',1));assert.ok(!m.press('long'))
  for(let i=0;i<53;i++){m.tick();film.capture(m)}
  assert.equal(m.stats.smash,1)
@@ -82,6 +83,7 @@ test('play out complete seeded matches from love all, without score overrides',t
    let points=0,strokes=0
    const m=new Match({level,goal:5},e=>{if(e==='point')points++;if(e==='hit')strokes++},r)
    for(let n=0;n<190000&&m.state!=='over';n++){
+     m.keys=footwork(m)
      if(m.state==='ready'&&!m.server||m.incoming&&!m.decision&&m.eta<=.182){
        m.aim={x:(m.a.x>0?-1:1)*.87,y:r()-.56}
        m.press(r()<.33?'long':r()<.56?'attack':'touch')

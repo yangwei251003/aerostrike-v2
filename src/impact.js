@@ -56,3 +56,42 @@ export function makeImpact(scene){
  }
  return {fire,draw,hide}
 }
+
+// Two tapered ribbons follow the actual curve, including drag and net stops.
+// Sample the past only. Never draw a predicted path into the opponent's half.
+export function makeWake(scene){
+ const n=24,vertices=new Float32Array((n+1)*12),weights=[],indices=[]
+ for(let strand=0;strand<2;strand++)for(let j=0;j<=n;j++){
+   const k=2*(strand*(n+1)+j),w=(1-j/n)**1.45
+   weights.push(w,w,w,w,w,w)
+   if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
+ }
+ const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage)
+ geo.setIndex(indices);geo.setAttribute('position',pos)
+ geo.setAttribute('color',new T.Float32BufferAttribute(weights,3))
+ const ink=new T.MeshBasicMaterial({transparent:true,vertexColors:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+ const ribbon=new T.Mesh(geo,ink)
+ scene.add(ribbon);ribbon.frustumCulled=false;ribbon.visible=false
+ const along=new T.Vector3(),lateral=new T.Vector3(),up=new T.Vector3(),radial=new T.Vector3()
+ return (m,cam,enabled)=>{
+   ribbon.visible=!!(enabled&&m.special&&m.state==='flight'&&m.flight&&m.air<.56)
+   if(!ribbon.visible)return
+   const fast=m.special==='rush'
+   ink.color.setHex(fast?0xffb332:0x3addff)
+   ink.opacity=.86*clamp((.56-m.air)/.22)
+   const trail=Math.min(m.air,fast?.067:.14)
+   for(let j=0;j<=n;j++){
+     const u=j/n,p=m.flight.at(m.air-u*trail)
+     along.set(p.vx,p.vy,p.vz).normalize()
+     lateral.set(-along.z,0,along.x).normalize()
+     up.crossVectors(along,lateral)
+     const angle=u*(fast?2.8:6.3)+m.air*(fast?11:19)
+     radial.copy(lateral).multiplyScalar(Math.cos(angle)).addScaledVector(up,Math.sin(angle))
+     for(let s=0;s<2;s++)for(let edge=0;edge<2;edge++){
+       const r=(s?1:-1)*(.023+u*(fast?.042:.12)+edge*.038*(1-u))
+       pos.setXYZ(2*(s*(n+1)+j)+edge,p.x+radial.x*r,p.y+radial.y*r,p.z+radial.z*r)
+     }
+   }
+   pos.needsUpdate=true
+ }
+}

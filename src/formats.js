@@ -1,6 +1,5 @@
 import {side,won,edge,seedRng} from './rules.js'
 export const challenge=['变线制胜','由守转攻','时机训练']
-export const lessons=['三键入门','Q · 变握','X · 平抽','E · 跳杀','C · 鱼跃','B · 换拍']
 export const weekly=(ms=Date.now())=>Math.floor((ms+3*86400000)/604800000)
 export function zone(i,v){return +(v.x*side(i)>=0)+(Math.abs(v.z)<=1.98?0:2)}
 export function line(c,i){return [[0,1],[2,3],[0,2],[1,3]].some(([a,b])=>c[a]===i&&c[b]===i)}
@@ -70,7 +69,7 @@ export function settle(m,w,reason){
    const week=mode==='week',q=o.feed
    if(!week&&q===5){
      t.detail.push({ok:false,shots:0});t.tries++
-     return {w:1,reason:'按 B 换到备用球拍',final:m.round>=4,gameOver:false}
+     return {w:1,reason:'分间换到备用球拍',final:m.round>=4,gameOver:false}
    }
    const ok=week&&q!==2?w===0&&m.rally>=4&&m.rally<=6&&(q===1||['界内落地','未能到位'].includes(reason)&&t.first*m.flight.target.x<0):!!t.done
    t.completed+=+ok;t.tries++

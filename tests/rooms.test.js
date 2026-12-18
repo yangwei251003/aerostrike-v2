@@ -1,3 +1,4 @@
+import {footwork} from './footwork.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Lobby} from '../room.mjs'
@@ -59,12 +60,13 @@ test('F04-01/03/04/05 · mirrored flight, input ownership, sequence, manual over
  wait(245);eq(m.rally,1)
  const [a,b]=players.map(p=>p.packet('frame').state)
  eq(a.ball.x,-b.ball.x);eq(a.ball.z,-b.ball.z);eq(a.path[1].z,-b.path[1].z)
- eq(a.opts.assist,true);eq(b.window,.4);eq(m.speed,1)
+ eq(a.opts.assist,false);eq(b.window,.4);eq(m.speed,1)
  const c=new Remote(()=>30);c.apply(b)
  ok(Math.abs(c.flight.target.x+m.flight.target.x)<1e-7)
  const prev=m.a.x;send(1,'control',{keys:{KeyD:true,Tab:true}});send(0,'pause');send(0,'slow')
  wait(180);ok(m.a.x<prev);send(1,'release')
- while(m.eta>.2)wait(8)
+ while(m.eta>.2){send(1,'control',{keys:footwork(m,1)});wait(8)}
+ send(1,'release')
  send(1,'hit',{action:'long',aim:{x:-.55,y:0}})
  wait(220);eq(m.rally,2)
  for(let i=0;i<500&&m.state==='flight';i++)wait(20)
@@ -171,6 +173,8 @@ test('F04-02 · ordered transport proxy, short RTT and 20 scores with jitter + r
     for(const q of [up,down])while(q.length&&q[0][0]<=clock())q.shift()[1]()
     if(!client.p)return
     client.advance(.01)
+    if(client.incoming&&client.rally===1&&client.eta>.25)client.send('control',{keys:footwork(client)})
+    else if(client.incoming&&client.rally===1&&!client.decision)client.send('control',{keys:{}})
     const key=client.attempt+'.'+client.rally
     if(key===request)return
     if(client.state==='ready'&&client.server===0||client.incoming&&client.rally===1&&client.eta<.27&&client.eta>.05){
@@ -228,4 +232,18 @@ test('F23-01 · concealed targets remain private on both courts',()=>{
   eq(q.decision,null);eq(q.power,0);ok(!('aims' in q));ok(!('goal' in q.actors[1].shot))
   eq(s.players[i].packet('frame').state.decision.aim,{x:1,y:-1})
  }
+})
+
+test('2.2 · early release cancels a buffered hit and grip feedback stays on the correct seat',()=>{
+ const {r,wait,players,send}=setup(),m=r.m
+ send(0,'hit',{action:'long'});wait(248)
+ send(1,'flip');wait(40)
+ const events=players.map(p=>p.packet('frame').events)
+ ok(!events[0].some(([name])=>name==='hint'))
+ ok(events[1].some(([name,data])=>name==='hint'&&data.i===0&&data.text.includes('切换握法')))
+ while(m.eta>.48)wait(12)
+ send(1,'hit',{action:'veil'})
+ eq(m.requests.length,1)
+ send(1,'release')
+ wait(160);eq(m.decision,null);eq(m.requests.length,0)
 })

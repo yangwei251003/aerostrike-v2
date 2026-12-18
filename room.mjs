@@ -15,7 +15,7 @@ export class Lobby{
    if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.op!=='string')return
    if(p.op==='pong'){if(c.stamp===p.t){c.ping=clamp(now-c.stamp,0,500);c.stamp=0}return}
    if(c.room)return c.room.input(c,p,now)
-   if(p.version!==protocol)return sendError(c,'客户端版本不同，请刷新')
+   if(p.version!==protocol)return sendError(c,'版本不一致，请双方都从同一个 2.2 房间地址打开')
    let room=this.rooms.get(p.code)
    if(p.op==='create'){
      let code
@@ -129,6 +129,12 @@ export class Room {
    if(p.op==='confirm')m.confirmBreak(i)
    if(p.op==='call')m.call(i,p.v)
    if(p.op==='flip')m.flip(i)
+   if(p.op==='release'){
+     b.held=null;m.inputs[i]={}
+     m.requests=m.requests.filter(r=>r.i!==i||!r.buffer)
+     return
+   }
+   if(p.op==='cancelHold'){b.held=null;return}
    if(p.rally!==m.rally)return reject('rally')
    if(p.op==='hold'&&m.state==='flight'&&m.turn===i&&m.eta>.4&&!b.held&&['long','touch','attack'].includes(p.action))b.held={action:p.action,time:m.time}
    if(p.op==='hit'){
@@ -137,13 +143,12 @@ export class Room {
      b.held=null;m.request(p.action,charge,i,lag,reject)
      this.nextSend=0
    }
-   if(p.op==='release'){b.held=null;m.inputs[i]={}}
  }
  begin(now){
    this.game=id();this.final=null;this.count++;this.status='play';this.until=0
    this.queue=[];this.debt=0;this.last=now;this.nextSend=0;this.oldPath=null
    this.m=new Match({online:true,mode:this.mode,first:this.first,feint:this.seats.map(s=>s.feint),kits:this.seats.map(b=>b.kit)},(name,p)=>{
-     if(name==='hint')return
+     if(name==='hint'){this.nextSend=0}
      this.queue.push([name,p])
      if(name==='hit'||name==='ready'){
        for(const b of this.seats)b.held=null
@@ -163,7 +168,7 @@ export class Room {
      if(this.final||this.status==='ended')state.log=review(m,i)
      state.ack=b.seq
      if(i===1&&this.mode==='predict'&&state.result)state.result.reason=state.result.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜')
-     out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n])=>n!=='over').map(e=>eventFor(e,i,this.mode==='coop'))})
+     out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n,v])=>n!=='over'&&(n!=='hint'||v.i===i)).map(e=>e[0]==='hint'?['hint',{i:0,text:e[1].text}]:eventFor(e,i,this.mode==='coop'))})
    }
    this.queue=[];this.nextSend=now+32;this.oldPath=m.flight
  }
@@ -230,11 +235,10 @@ export class Room {
    }
    this.debt+=Math.min(.3,(now-this.last)/1000);this.last=now
    while(this.debt>=step&&this.m.state!=='over'){
-     const m=this.m,i=m.turn,b=this.seats[i]
-     if(m.state==='flight'&&b.held&&m.eta<=.06){m.press(b.held.action,0,i);b.held=null}
+     const m=this.m
      m.tick();this.debt-=step
    }
-   if((this.nextSend<=now&&!this.m.requests.length)||this.m.state==='over')this.push(now)
+   if((this.nextSend<=now&&this.m.requests.every(r=>r.buffer))||this.m.state==='over')this.push(now)
    if(this.m.state==='over')this.complete(now)
  }
 }

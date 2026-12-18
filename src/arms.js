@@ -1,3 +1,4 @@
+import {handReach} from './rules.js'
 import * as T from 'three';
 import {cuffs} from './atelier.js'
 import {makePlayer} from './arms/skin.js';
@@ -59,16 +60,18 @@ export function createArms(scene,camera){
       fromEye(.21+.25*power+.052*sin(t*1.95)+.09*aim,.567+.064*cos(t*1.8)+.21*power,-.603+.15*power),
       fromEye(-.38,.19,.91));
   };
-  function motion(shot,idle,serve,power,aim,style){
+  function motion(shot,idle,serve,power,aim,style,lean=0){
     const t=shot.time,kind=shot.kind==='jump'?'smash':shot.kind;
     const contact=rel(shot.contact);
     const {high,low,back}=style;
     // The match may reject an unreachable return after the wind-up begins.
     // Preserve the swing on a miss without ever extending it across the court.
-    const limit=kind==='dive'?1.78:shot.contact.y>2.60?.91:shot.contact.y>2.10?1.060:1.33;
+    const limit=kind==='dive'?1.78:shot.manual?handReach(shot.contact.y):shot.contact.y>2.60?.91:shot.contact.y>2.10?1.060:1.33;
+    contact.z+=lean;
     const d=Math.hypot(contact.x,contact.z);
     if(d>limit){contact.x*=limit/d;contact.z*=limit/d;}
-    if(contact.z>.134)contact.z=.134-.61*step(contact.z,.134,.68);
+    if(contact.z>(shot.manual?.30:.134))contact.z=.134-.61*step(contact.z,.134,.68);
+    contact.z-=lean;
     contact.y=clamp(contact.y,-1.30,1.31);
     const serveShot=kind==='serve';
 
@@ -182,7 +185,7 @@ export function createArms(scene,camera){
         };
       }
       if(shot.back!==undefined)style.back=shot.back
-      grip=motion(shot,idle,serve,power,aimX,style);
+      grip=motion(shot,idle,serve,power,aimX,style,s.lean);
       if(start&&h<0&&first<-.01&&first>-.32){
         grip=blend(start,grip,step(h,first,min(first+.075,0)));
       }
@@ -191,14 +194,13 @@ export function createArms(scene,camera){
     previousKind=shot?shot.kind:'';clock=h;last=grip;
     racket.position.copy(grip.p).add(origin);
     racket.quaternion.copy(grip.q);
-    const rightElbow=V(.329+.011*vx,-.485,.006);
-    const height=step(grip.p.y,-.25,.32);
-    rightElbow.y+=height*.484;
-    rightElbow.x+=height*.105;
-    rightElbow.z+=height*.092;
-    if(style?.back&&shot)rightElbow.x-=.22*step(h,-.27,-.055)*(1-step(h,.06,.23))
-    rightElbow.y-=.15*(s.fall||0)
-    rightElbow.add(origin);
+    // Keep the elbow below the sightline during cross-body follow-through.
+    // With an overhead backhand a world-fixed elbow could pass through the eye.
+    // Only the elbow guide moves here. The grip and racket stay on the strike.
+    const height=step(grip.p.y,-.25,.32)
+    const across=style?.back&&shot?step(h,-.27,-.055)*(1-step(h,.06,.23)):0
+    const rightElbow=fromEye(.32+.009*vx+.066*height-.19*across,
+      -.46+.153*height-.08*across-.15*(s.fall||0),-.096-.12*height).add(origin)
     const knuckles=grip.h.clone().multiply(Q().setFromAxisAngle(UP,-.26));
     body.right.update(racket.position,knuckles,rightElbow,load);
     // The free hand releases the shuttle, tracks high incoming shots, then clears the hitting arc.

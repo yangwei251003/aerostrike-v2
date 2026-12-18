@@ -1,7 +1,7 @@
 import {fly,clamp} from './flight.js'
-import {players,side,hand,stroke} from './rules.js'
+import {players,side,hand,stroke,slowFactor,lateWindow,inReach,contactNow} from './rules.js'
 import {target} from './game.js'
-export const protocol=2
+export const protocol=3
 function vec(v,s){
  if(!v)return null
  const p={x:s*v.x,y:v.y,z:s*v.z}
@@ -24,12 +24,13 @@ export function perspective(m,i,full=false){
  actors[1].energy=approx(actors[1].energy)
  const response={
    time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
-   opts:{mode:m.opts.mode,assist:true,online:true,goal:m.opts.goal,level:0},
+   slow:m.slow,special:m.special,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
+   opts:{mode:m.opts.mode,assist:false,online:true,goal:m.opts.goal,level:0},
    ball:vec(m.ball,s),actors,score:coop?m.score.slice():pair(m.score),games:pair(m.games),history:m.history.map(pair),stats:m.totals[i],
    pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
    fmt:{left:pair(left),stars:pair(stars),tiles:tiles.map(v=>v<0?v:v^i),guess:m.server!==i?guess:0,transfers:pair(transfers),chain,change,attacks,last},
    plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z}:null,
-   result:m.result?{...m.result,...ownRecovery(m.result,i),w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
+   result:m.result?{...m.result,...ownRecovery(m.result,i),pointWinner:coop?m.result.pointWinner:m.result.pointWinner^i,w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
    decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:.4
  }
  if(m.state==='over')response.log=review(m,i)
@@ -51,7 +52,7 @@ export function eventFor([name,p],i,coop=false){
  if(name==='hit')return [name,{...p,side:p.side^i,c:vec(p.c,s),fatigue:p.side!==i&&p.fatigue!=null?approx(p.fatigue):p.fatigue}]
  if(name==='ready')return [name,p^i]
  if(coop&&name==='point')return [name,{...p,...ownRecovery(p,i)}]
- if(name==='point'||name==='over')return [name,{...p,...ownRecovery(p,i),w:p.w^i,win:p.w===i}]
+ if(name==='point'||name==='over')return [name,{...p,...ownRecovery(p,i),pointWinner:p.pointWinner^i,w:p.w^i,win:p.w===i}]
  if(name==='land'||name==='net')return [name,vec(p,s)]
  if(name==='step')return [name,{...p,i:p.i^i,b:{x:p.b.x*s}}]
  if(name==='pass')return [name,{...p,i:p.i^i,x:p.x*s}]
@@ -83,7 +84,8 @@ export class Remote {
  }
  advance(dt){
    if(this.age>.06)return
-   this.age+=dt;this.time+=dt;this.elapsed+=dt
+   this.age+=dt;if(this.slow>0)dt/=slowFactor
+   this.time+=dt;this.elapsed+=dt
    if(this.predicted&&this.p.shot)this.p.shot.time=Math.min(-.024,this.p.shot.time+dt)
    if(this.state!=='flight'||!this.flight)return
    this.air=Math.min(this.flight.end,this.air+dt)
@@ -92,19 +94,21 @@ export class Remote {
  }
  get incoming(){return this.state==='flight'&&this.hitter===1}
  get eta(){return this.plan?this.plan.c.t-this.air:10}
- aimFor(action,serve){return target(action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
+ aimFor(action,serve){return target(this.decision?.special||action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
  press(action){
    if(this.predicted||this.decision)return
    const serve=this.state==='ready'&&!this.server&&!this.lockout
-   if(!serve&&(!this.incoming||this.failed||this.eta>this.window||this.eta<-.085))return
+   if(!serve&&(!this.incoming||this.failed||this.eta>this.window+.1||this.eta < -lateWindow))return
    if(serve&&!['long','touch','attack'].includes(action))return
-   const c=serve?{x:this.p.x+.08,y:1.1,z:this.p.z-.73}:this.plan.c
+   const c=serve?{x:this.p.x+.08,y:1.1,z:this.p.z-.73}:action==='dive'?this.plan.c:contactNow(this)
+   if(!c)return false
    const dx=c.x-this.p.x,dz=this.p.z-c.z,d=Math.hypot(dx,dz)
-   const kind=serve?'serve':stroke(action,c,{eta:this.eta,energy:this.p.energy*100,d,depth:this.p.z,forward:dz>0,fit:d<=1.04})
+   const normal=action==='rush'?(this.p.focus>=100?'attack':'long'):action==='veil'?'touch':action
+   const kind=serve?'serve':stroke(normal,c,{eta:this.eta,energy:this.p.energy*100,d,depth:this.p.z,forward:dz>0,fit:inReach(this.p,c,0)})
    const seq=this.send('hit',{action,aim:this.aim})
    if(!kind||!seq||this.p.cool>0)return
    // Visual wind-up only. No speculative impact, scoring, stamina or audio.
-   const shot={kind,contact:c,time:serve?-.236:-Math.max(.06,this.eta),back:serve?action==='touch':hand(dx,c.y,this.flipped)}
+   const shot={kind,manual:true,contact:c,time:serve?-.236:-Math.max(.06,this.eta),back:serve?action==='touch':hand(dx,c.y,this.flipped)}
    this.p.shot={...shot};this.predicted={seq,at:this.time,rally:this.rally,attempt:this.attempt,shot}
  }
  flip(){this.send('flip')}

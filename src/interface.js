@@ -1,10 +1,10 @@
 import {players,rackets,modes} from './rules.js'
-import {challenge,lessons,weekly,guidance} from './formats.js'
+import {challenge} from './formats.js'
+import {keyPanel,label,lessonKeys} from './controls.js'
 import {defaultServer} from './online.js'
 export const names=['入门','进阶','大师']
 export const desc={standard:'15 分 · 三局两胜，20 平下一分决胜',zones:'在同一行或列打出两个直接落地得分，可夺取格子',duel:'六球攻守互换，进攻者须在三拍内得分',predict:'六次发球，预测发球方第二拍的落点，星多者胜',coop:'各传三拍并完成一次长短变化，三轮赢两轮'}
 import {catalog} from './atelier.js'
-export const keys={KeyJ:'long',KeyK:'touch',Space:'attack',KeyL:'attack',KeyQ:'flip',KeyE:'jump',KeyX:'drive',KeyC:'dive',KeyB:'swap'}
 export const safe=v=>String(v??'').replace(/[<>"'&]/g,'')
 export function validSkin(n,rec){return n===0||[1,2].includes(n)&&rec.items.includes(n)}
 export function acquire(n,rec){
@@ -14,18 +14,20 @@ export function acquire(n,rec){
 }
 export function extra(p,ctx){
  const {opt,rec,game:m,btn,row,choose,primary,toggle,range,room,i,preview,week,endpoint,code,bind,net,err}=ctx
- const all=Object.keys(desc)
+ const all=Object.keys(desc),lessons=lessonKeys(opt),k=id=>label(opt,id)
  const stages=()=>all.map(k=>choose('type-'+k,modes[k],desc[k],k===room.mode)).join('')
  if(p==='acquire')return ['PREVIEW','领取涂装','<p>'+catalog.skin.names[preview]+'　免费保存到本机，随时可切换。</p>'+primary('acceptSkin','确认入库')+btn('back','取消')]
  if(p==='more')return ['COMPETITION','更多比赛',choose('tour','巡回挑战','四站 · 每站三局两胜')+all.slice(1).map(k=>choose('mode-'+k,modes[k],desc[k])).join('')+'<p>特殊玩法独立计分。也可在好友房选择同一规则。</p>']
  if(p==='week')return ['WEEKLY','每周战术题',
   row('第 '+week+' 周　·　V2',btn('lastweek','上一周','')+btn('thisweek','本周',''))+
   challenge.map((n,j)=>{
-    const v=rec.book[[week,j,+opt.assist].join('-')]
+    const v=rec.book[[week,j,0].join('-')]
     return choose('week-'+j,n,['五组，压一侧再打另一侧，赢三组','挡杀后两拍内得分，五组三胜','八球六次在理想带合法回球'][j]+(v?'　最佳 '+v.n:''))
-  }).join('')+'<p>已首通 '+rec.stamps.length+' 题　·　完成三题、六题分别获得专属涂装。辅助与手动成绩分别记录。</p>'+btn('wear','去试穿')]
- if(p==='learn')return ['GET STARTED','分步上手',lessons.map((s,j)=>choose('learn-'+j,s,['练六球，四球成功就可以实战','追身球先按 Q，再轻挡','中路球按 X','提前 180 毫秒以上按 E','低球按 C，先判断距离','死球按 B 申请换拍'][j])).join('')+primary('standard','跳过教学 · 标准赛')]
- if(p==='keys')return ['KEY BINDINGS','自定义击球键',Object.keys(keys).map((key,j)=>row(['打深','打短','进攻','进攻备选','切握','跳杀','平抽','鱼跃','换拍'][j],btn('bind-'+key,bind===key?'按新键':(opt.binds[key]||key).replace('Key',''),''))).join('')+btn('defaults','恢复默认')+btn('options','完成')]
+  }).join('')+'<p>已首通 '+rec.stamps.length+' 题　·　完成三题、六题分别获得专属涂装。成绩仅统计手动跑位。</p>'+btn('wear','去试穿')]
+ if(p==='learn')return ['GET STARTED','分步上手',lessons.map((s,j)=>choose('learn-'+j,s,[
+  '跟蓝圈移动，六球中成功四球','追身球先按 '+k('KeyQ')+'，再轻挡','中路球按 '+k('KeyR'),
+  '退到蓝圈，提前至少 180 毫秒按 '+k('KeyE'),'原地等待低球，提前按 '+k('KeyF'),'死球按 '+k('KeyB')+' 申请换拍'][j])).join('')+primary('standard','跳过教学 · 标准赛')]
+ if(p==='keys')return ['KEY BINDINGS','键鼠设置',keyPanel(opt,bind,ctx.notice,btn,primary)]
  if(p==='online'){
   const notice=location.protocol==='file:'||!defaultServer?'<p>单机版可连接独立房间服。局域网请从联机启动器给出的同一地址进入。公网请填部署后的 WSS 地址。</p>':''
   return ['ONLINE SINGLES','好友对战',notice+
@@ -38,7 +40,7 @@ export function extra(p,ctx){
    return ['FRIEND MATCH','双人房间',
     '<div class="code">'+room.code+'</div>'+btn('copy','复制邀请链接')+
     room.seats.map((s,j)=>row((j===i?'你':'对手')+(j?' · 来宾':' · 房主'),s.live?s.ready?'✓ 已准备':'在线':'等待加入')).join('')+
-    '<p>'+modes[room.mode]+'　'+desc[room.mode]+'<br>辅助跑位 · 退赛判负 · 每局可重连一次，限 30 秒</p>'+
+    '<p>'+modes[room.mode]+'　'+desc[room.mode]+'<br>WASD 手动跑位 · 退赛判负 · 每局可重连一次，限 30 秒</p>'+
     (i===0?btn('rules','更换赛制'):'')+(!ready?btn('kit',players[opt.player].name+' · '+rackets[opt.main]+' / '+rackets[opt.reserve]):'')+
     (both?primary('ready',ready?'取消准备':'准备'):'')+btn('leave','离开房间')]
  }

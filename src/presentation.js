@@ -56,7 +56,7 @@ export const tone=e=>e<.25?'#ff6653':e<.45?'#ffb64c':e<.7?'#fae082':'#5debd1'
 let last=''
 export function staminaHud(m){
  const a=document.getElementById('energy'),b=m.p,e=b.energy,w=b.work,pc=Math.floor(e*100+1e-8),other=Math.round(m.a.energy*10)*10
- const stamp=[pc,other,m.opts.assist,Math.round(w?.spent),Math.round(w?.metres),w?.turns,Math.round(tired(e)*9.6)].join(':')
+ const stamp=[pc,other,Math.round(w?.spent),Math.round(w?.metres),w?.turns,Math.round(tired(e)*9.6)].join(':')
  if(last===stamp)return
  last=stamp
  const f=tired(e),delta=f>.33?'　移速 −'+Math.round(f*9.6)+'%':''
@@ -64,7 +64,6 @@ export function staminaHud(m){
  a.querySelector('i').style.transform='scaleX('+e+')'
  a.querySelector('b').textContent=pc+'%'
  a.querySelector('strong').textContent=condition(e)+delta
- a.querySelector('#assist').textContent=m.opts.assist?'辅助':'手动'
  a.querySelector('em').textContent=(w?Math.round(w.metres)+' m　变向 '+w.turns+'　消耗 '+Math.round(w.spent):'')+'　·　对手约 '+other+'%'
 }
 export function breakdown(z){
@@ -73,4 +72,13 @@ export function breakdown(z){
  const entries=[['跑动',w.travel],['变向',w.turn],['击球',w.stroke],['伸展',w.reach]]
  const detail=entries.filter(([,v])=>v>=.05).map(([k,v])=>k+' −'+v.toFixed(1))
  return '<div class="detail">'+[w.metres.toFixed(1)+' m',...detail,'<b>恢复 +'+w.rest.toFixed(1)+'</b>'].join('　')+'</div>'
+}
+
+export function pointReason(reason,w){
+ const side=w===0?'对手':'我方'
+ if(!/^(未能到位|界内落地|下网|出界|发球超时)(　|$)/.test(reason))return reason
+ return reason.replace(/^(未能到位|界内落地|下网|出界|发球超时)/,s=>{
+   if(s==='界内落地')return (w===0?'我方':'对手')+'击球落在界内'
+   return side+s
+ })
 }

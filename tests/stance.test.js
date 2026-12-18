@@ -1,3 +1,4 @@
+import {footwork} from './footwork.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
@@ -20,6 +21,7 @@ function capture([name,feed,action,x,z]){
  const frames=[]
  let at
  while(m.frame<740&&m.attempt===1){
+   if(!['miss','dive','drive'].includes(name))m.keys=footwork(m)
    if(m.incoming&&!m.decision&&m.eta<.215&&m.eta>.16){
      if(name==='drive')m.flip()
      m.press(action)

@@ -31,6 +31,35 @@ export function attributes({player:p,main:r,energy},k){
 }
 export const hand=(x,y,flip=false)=>(Math.abs(x)<=.25?(y<1.8)!==flip:x<0)
 export const reach=y=>y>2.6?.89:y>2.1?1.04:1.31
+// The last step is the reach of the racket, never a translation of the player.
+// Keep a smaller envelope for an overhead than for a waist-height return.
+export const handReach=y=>y>2.64?1.12:y>2.1?1.26:1.46
+export function inReach(b,c,i,manual=true){
+ const ahead=(b.z-c.z)*side(i)
+ return ahead>=(manual?-.30:-.12)&&ahead<=(manual?1.42:1.22)&&
+   Math.hypot(b.x-c.x,b.z-c.z)<=(manual?handReach:reach)(c.y)
+}
+export const lateWindow=.145
+export const specialNames={rush:'破风',veil:'落羽'}
+export const slowTicks=35,slowFactor=5
+// Find an actual point on the descending trajectory near the planned intercept.
+// Both the HUD and the authoritative simulation use this same test. No rewind.
+export function contactNow(m,i=0,lag=0){
+ const b=m.actors[i],f=m.flight,c=m.plan.c,s=side(i)
+ if(f.net||m.air>=f.end-.012||m.eta < -lateWindow-lag)return null
+ const first=m.air+.012
+ const primary=c.t>=first?c:f.at(first)
+ const legal=v=>v.t<f.end&&v.z*s>=.12&&v.y>=.23&&v.y<=2.64
+ if(legal(primary)&&inReach(b,primary,i))return primary
+ let best=null,rank=Infinity
+ for(const v of f.frames){
+   if(v.t>c.t+.24||v.t>m.air+m.window)break
+   if(v.t<first||v.t<c.t-.13||!legal(v)||!inReach(b,v,i))continue
+   const err=Math.abs(v.t-c.t)+.10*Math.abs((b.z-v.z)*s-.54)
+   if(err<rank){rank=err;best=v}
+ }
+ return best||(legal(primary)?primary:null)
+}
 export function stroke(action,{x=0,y,z,vx=0,vy=0,vz=0},ctx={}){
  const {eta=0,energy=0,d=0,forward=true,depth=0,fit=true}=ctx
  if(action==='dive'){
@@ -47,7 +76,7 @@ export function stroke(action,{x=0,y,z,vx=0,vy=0,vz=0},ctx={}){
 }
 export function redirect(d,aim,eta,b,enable){
  if(d.locked||eta<=.08||!d.kind){d.locked=true;return}
- const width=d.action==='touch'?2.43:2.43
+ const width=2.43
  const k=d.lane,edge=.864/width
  let x=aim.x
  if((k===0&&Math.abs(x)>edge)||(k===1&&x<edge)||(k===-1&&x>-edge)){
@@ -68,7 +97,7 @@ export function resetActor(b,x,z){
  return Object.assign(b,{x,z,vx:0,vz:0,jump:0,shot:null,cool:0,gait:0,split:0,fall:0,stepCount:0,heading:null,coast:0,work:load()})
 }
 export function actor(k){
- return resetActor({...k,energy:1,swaps:1},0,0)
+ return resetActor({...k,energy:1,focus:100,swaps:1},0,0)
 }
 export function newStats(){return {hits:0,perfect:0,smash:0,speed:0,best:0,errors:0}}
 export function chooseContact(f,b,i,wait=0){
@@ -99,14 +128,25 @@ export function move(b,i,goal,keys,manual,dt){
  let vx=dx*rate,vz=dz*rate
  if(mx||mz||manual){const v=s*cap/Math.max(1,Math.hypot(mx,mz));vx=mx*v;vz=mz*v}
  const lock=b.shot&&(b.shot.kind==='dive'||(b.shot.kind==='jump'&&b.shot.time>=-.145&&b.shot.time<.21)||(b.shot.time>=0&&b.shot.time<.07))
- if(goal.stop||lock)vx=vz=0
+ // A player already at the shuttle plants the racket foot for contact.
+ // Approach remains under manual control until within reach. No steering.
+ const plant=manual&&b.shot&&b.shot.time<0&&b.shot.time>=-.24&&
+    b.shot.kind!=='dive'&&b.shot.contact&&inReach(b,b.shot.contact,i)&&
+    (b.shot.contact.x-b.x)*vx+(b.shot.contact.z+s*.56-b.z)*vz<=0
+ if(goal.stop||lock||plant)vx=vz=0
  const braking=b.vx*(vx-b.vx)+b.vz*(vz-b.vz)<0
- const k=Math.min(1,(braking?16:13)*(1-.135*f)*dt/Math.max(.0001,Math.hypot(vx-b.vx,vz-b.vz)))
+ // A short plant on key-up and a decisive push-off when changing directions.
+ const accel=manual?(plant?44:braking?(mx||mz?27:40):20):(braking?16:13)
+ const k=Math.min(1,accel*(1-.135*f)*dt/Math.max(.0001,Math.hypot(vx-b.vx,vz-b.vz)))
  b.vx+=(vx-b.vx)*k;b.vz+=(vz-b.vz)*k
  if(lock&&b.shot.kind==='dive'){b.vx=0;b.vz=0}
  const x0=b.x,z0=b.z
  b.x=clamp(b.x+dt*b.vx,-3.19,3.19)
  b.z=s*clamp(s*(b.z+dt*b.vz),.58,7.42)
+ if(manual){
+   if(Math.abs(b.x)>=3.19)b.vx=0
+   if(Math.abs(b.z)<=.58||Math.abs(b.z)>=7.42)b.vz=0
+ }
  const speed=Math.hypot(b.x-x0,b.z-z0)/dt
  if(!goal.stop)motionCost(b,b.x-x0,b.z-z0,dt,sprint&&!lock)
  b.gait+=speed*dt/(.77+speed*.064)

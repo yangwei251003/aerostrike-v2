@@ -355,6 +355,20 @@ export function createAudio() {
     soften(smash ? -7 : -3.1, smash ? 0.41 : 0.243);
   }
 
+  function special(name,far=false){
+    if(!onCourt()||!gate('special',.15))return
+    const level=far?-24:-19
+    soften(-8,.46)
+    if(name==='rush'){
+      note(196,.28,level,0,49,actions)
+      note(392,.12,level-4,.045,83,actions)
+      shot('swipe',level-1,far?0:.16,1.39,.26,.11)
+    }else{
+      for(const [n,f] of [932,1397,1864].entries())note(f,.28,level-6-n*2,n*.057,f*1.009,actions)
+      shot('pass',level-4,far?0:-.18,.74,.34,.08)
+    }
+  }
+
   function step(strength = 0.5, side = 'player', pan = 0) {
     const ai = side === 'ai';
     if (!onCourt() || !gate(ai ? 'footAI' : 'foot', 0.092)) return;
@@ -424,5 +438,5 @@ export function createAudio() {
     if(!far)breath(.77)
   }
   function pass(speed,pan){if(onCourt())shot('pass',speed>42?-15:-22,pan,speed>42?1.16:.95,.09)}
-  return { ...(__TEST__?{levels:()=>Object.fromEntries(Object.entries({music,pads,rhythm,stands,cheers,effects,uiBus,stadium,actions}).map(([k,n])=>[k,n.gain.value]))}:{}),unlock, volumes, mode, score, pass, slide, hit, swing, step, point, ui, net, land, breath, dispose };
+  return { ...(__TEST__?{levels:()=>Object.fromEntries(Object.entries({music,pads,rhythm,stands,cheers,effects,uiBus,stadium,actions}).map(([k,n])=>[k,n.gain.value]))}:{}),unlock, volumes, mode, score, pass, slide, special, hit, swing, step, point, ui, net, land, breath, dispose };
 }

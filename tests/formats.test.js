@@ -1,3 +1,4 @@
+import {footwork} from './footwork.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Match,kit,side,attributes,move,stroke,actor} from '../src/game.js'
@@ -97,13 +98,17 @@ test('F12-01/02 · completed transfers only, short/long thresholds and common re
    eq(m.state,'over');eq(m.result.win,!!sequence[0]);eq(perspective(m,1).result.win,m.result.win)
  }
 })
-test('F14-01 F18-01 F22-01 · full BO3 using only three inputs, four quick formats',()=>{
+test('F14-01 F18-01 F22-01 · full BO3 using manual footwork and three shots, four quick formats',()=>{
  for(const mode of ['tour','standard','single']){
   for(const g of mode==='single'?[5,11,15,21]:[5]){
    const m=make(mode,{goal:g,online:false})
    for(let i=0;i<250000&&m.state!=='over';i++){
+     if(i%6===0)m.keys=m.incoming&&m.air<.17?{}:footwork(m)
      if(m.state==='ready'&&m.server===0)m.press('long')
-     if(m.incoming&&!m.decision&&m.eta<=.165)m.press(['attack','touch','long'][m.round%3])
+     if(m.incoming&&!m.decision&&m.eta<=.165){
+       m.aim={x:m.a.x>0?-.91:.91,y:m.a.z<-3.8?.83:-.57}
+       m.press(['attack','touch','long'][(m.round+m.rally)%3])
+     }
      m.tick()
    }
    eq(m.state,'over');eq(Math.max(...m.games),mode==='single'?1:2)
@@ -115,6 +120,7 @@ test('F14-04..07 F17 F22-02 · six lessons are winnable at default speed and con
  for(let feed=0;feed<6;feed++){
   const m=make('learn',{feed,online:false,week:2671})
   for(let n=0;n<20000&&m.state!=='over';n++){
+    if(feed!==1&&feed!==4)m.keys=footwork(m)
     if(m.incoming&&!m.decision&&m.eta<.212&&m.eta>.16){
       if(feed===1)m.flip()
       m.press([['long','long','touch','touch','attack','attack'][m.round],'touch','drive','jump','dive','long'][feed])
@@ -130,6 +136,7 @@ test('F09-01..02 · all three puzzles can be completed, including a missed chang
  for(const feed of [0,1,2]){
    const m=make('week',{week:2972,feed,online:false})
    for(let k=0;k<25000&&m.state!=='over';k++){
+    m.keys=footwork(m)
     if(m.incoming&&!m.decision&&m.eta<.192){
       m.aim={x:(m.rally>2?-1:1)*.92,y:0}
       m.press(m.rally<3?'long':'attack')

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>凌空 2.1 · AEROSTRIKE | 第一人称羽毛球</title>
+<title>凌空 2.2 · AEROSTRIKE | 第一人称羽毛球</title>
 <meta name="theme-color" content="#061219">
 <link rel="icon" href="data:,">
 <style>/*CSS*/</style></head>
@@ -32,14 +32,14 @@
 <div id="menu">
   <div id="poster"></div>
   <header>
-    <div class="brand"><svg><use href="#mark"/></svg><i>AEROSTRIKE</i><strong class="edition">2.1</strong></div>
+    <div class="brand"><svg><use href="#mark"/></svg><i>AEROSTRIKE</i><strong class="edition">2.2</strong></div>
     <nav>
       <button data-op="kit"><svg><use href="#shirt"/></svg>球员装备</button>
       <button data-op="wear"><svg><use href="#cube"/></svg>3D 工坊</button>
       <button data-op="stats"><svg><use href="#chart"/></svg>战绩</button>
       <button data-op="help"><svg><use href="#help"/></svg>操作</button>
       <button data-op="options" aria-label="设置" title="设置"><svg><use href="#options"/></svg></button>
-      <button data-op="expand" aria-label="全屏" title="全屏 F"><svg><use href="#expand"/></svg></button>
+      <button data-op="expand" aria-label="全屏" title="全屏 U"><svg><use href="#expand"/></svg></button>
     </nav>
   </header>
   <main>
@@ -88,12 +88,14 @@
   </div>
   <div id="ret"></div>
   <div id="flash"></div>
+  <div id="skillPulse" hidden><span></span></div>
+  <div id="offscreen" hidden>➤</div>
   <div id="win"><div id="verdict"></div><div id="reason"></div><div id="work"></div><div id="interval"></div></div>
-  <div id="energy"><label><span>体能 <b>100%</b></span><strong>充沛</strong><small id="assist"></small></label><div><i></i></div><em></em></div>
+  <div id="energy"><label><span>体能 <b>100%</b></span><strong>充沛</strong><small>WASD</small></label><div><i></i></div><em></em><div id="focusBar"><i></i></div><span id="focusTip"></span></div>
   <div id="timing"><div id="tip"></div><div id="meter"><span></span><i></i></div></div>
   <div id="message"></div>
   <div id="guide"></div>
-  <div id="map"><canvas width="256" height="422"></canvas><span>落点</span></div>
+  <div id="map"><canvas width="256" height="422"></canvas><span id="mapLabel">落点</span></div>
 </div>
 <div id="connect" hidden></div><div id="replay" hidden><em>REPLAY　/　0.52 ×</em><button data-op="endReplay">退出慢放　<kbd>Esc</kbd></button><div></div></div>
 <div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle"></section></div>

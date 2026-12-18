@@ -1,6 +1,6 @@
 import {protocol} from './sync.js'
 const location=globalThis.location||{protocol:'file:',hostname:''}
-const base=location.protocol==='file:'?'ws://127.0.0.1:8237/play':location.origin.replace(/^http/,'ws')+'/play'
+const base=location.protocol==='file:'?'ws://127.0.0.1:8243/play':location.origin.replace(/^http/,'ws')+'/play'
 export const defaultServer=location.hostname.endsWith('github.io')?'':base
 export function connect(mode,code,op,endpoint,callback){
  const schema=location.protocol==='https:'?'wss:':'ws:'

@@ -4,7 +4,7 @@ import {networkInterfaces} from 'node:os'
 import {spawn} from 'node:child_process'
 import {WebSocketServer} from 'ws'
 import {Lobby} from './room.mjs'
-const port=Number(process.env.PORT|| (process.argv.includes('--qa')?8240:8237))
+const port=Number(process.env.PORT|| (process.argv.includes('--qa')?8240:8243))
 const page=await readFile(new URL(process.argv.includes('--qa')?'.cache/test.html':'index.html',import.meta.url))
 const server=createServer(async(req,res)=>{
  if(!['/','/index.html','/health'].includes(req.url.split('?')[0])||req.method!=='GET'){res.writeHead(404).end();return}

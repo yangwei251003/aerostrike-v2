@@ -1,3 +1,4 @@
+import {handReach} from './rules.js'
 import * as T from 'three';
 import {builder,clamp,smooth,V} from './rival/mesh.js';
 import {uniform,shoe} from './rival/uniform.js';
@@ -289,8 +290,8 @@ export function createRival(scene,print=null){
       const aim=from(contact),delta=aim.clone().sub(lead);
       // Outside the game's legal reach, show the attempt without stretching to
       // the missed shuttle. The envelope matches the rally solver in game.js.
-      const allowed=kind==='dive'?1.75:contact.y>2.6?.89:contact.y>2.1?1.04:1.31;
-      const out=Math.max(Math.hypot(contact.x-x,contact.z-z)-allowed,contact.z-z-(kind==='dive'?1.75:1.22),z-contact.z-.12);
+      const allowed=kind==='dive'?1.75:shot.manual?handReach(contact.y):contact.y>2.6?.89:contact.y>2.1?1.04:1.31;
+      const out=Math.max(Math.hypot(contact.x-x,contact.z-z)-allowed,contact.z-z-(kind==='dive'?1.75:shot.manual?1.42:1.22),z-contact.z-(shot.manual?.30:.12));
       if((out>0||shot.missed)&&delta.length()>armLength+sweet){
         const reachLimit=armLength+sweet;
         const f=shot.missed?1:smooth(0,.13,out);
