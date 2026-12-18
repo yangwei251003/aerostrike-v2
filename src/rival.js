@@ -116,7 +116,7 @@ function strikePlan(shoulder,neutral,embedded,aim,t,high,soft,serve,reverse,kind
 export function createRival(scene){
   let kit=0,{mesh,rig}=build(scene,kit),last=null;
   const legs=[{},{}],center=V();
-  let previousShot=null,previousTime=1,backhand=false;
+  let previousShot=null,previousTime=1,backhand=false,onset=-.40;
   let old=V(0,0,100),phase=0,speed=0,heading=0,tilt=0,smoothedX=0,smoothedZ=0;
   function setKit(index){
     const next=((Math.floor(+index||0)%48)+48)%48;
@@ -141,13 +141,19 @@ export function createRival(scene){
       Math.hypot(s.ball.x-contact.x,s.ball.y-contact.y,s.ball.z-contact.z)<.00001;
     const sec=onStringBed?0:phaseTime;
     const x=s.x??0,z=s.z??-3,jump=Math.max(0,s.jump||0),vx=s.vx||0,vz=s.vz||0;
-    const reset=Math.hypot(x-old.x,z-old.z)>.85 || (last!==null&&t<last-.05);
+    const reset=s.reset||Math.hypot(x-old.x,z-old.z)>.85 || (last!==null&&t<last-.05);
     const smoothV=reset?1:1-Math.exp(-dt*14);
     smoothedX=mix(smoothedX,vx,smoothV);smoothedZ=mix(smoothedZ,vz,smoothV);
     speed=mix(speed,Math.hypot(vx,vz),smoothV);
     const high=!!contact&&kind!=='kill'&&(contact.y>2.04||(['clear','drop','smash'].includes(kind)&&contact.y>1.72));
     const soft=['lift','net','block','dive'].includes(kind),serve=kind==='serve';
-    const weight=span(sec,-.40,-.13,.085,.42),impact=span(sec,-.17,-.025,.045,.24);
+    // An input or network update may reveal a stroke halfway through its
+    // wind-up. Ease in from the actual stance without delaying contact.
+    const changed=kind!==previousShot?.kind||sec<previousTime-.016||
+      (contact&&previousShot?.contact&&Math.hypot(contact.x-previousShot.contact.x,contact.z-previousShot.contact.z)>.01);
+    if(changed||reset)onset=reset?-.40:sec;
+    const gather=sec>=0||onset<-.365||onset>=0?1:smooth(onset,Math.min(0,onset+.148),sec);
+    const weight=gather*span(sec,-.40,-.13,.085,.42),impact=gather*span(sec,-.17,-.025,.045,.24);
     const direction=contact?clamp((contact.x-x)*1.55,-1,1):0;
     const low=contact&&!high&&!serve?clamp((1.6-contact.y)/1.25):0;
     const lunge=weight*clamp(low+.41*(soft?1:0)),moving=smooth(.08,2.1,speed);
@@ -156,13 +162,11 @@ export function createRival(scene){
     const target=turn-.135+clamp(smoothedX*.066,-.32,.32);
     heading=mix(heading,target,reset?1:1-Math.exp(-dt*10));
     const feel=1-(s.energy??1);
-    const prep=high?span(sec,-.40,-.18,-.10,.012):0;
+    const prep=high?gather*span(sec,-.40,-.18,-.10,.012):0;
     const follow=span(sec,-.024,.099,.18,.43);
     const highHit=high?impact:0, swing=high?.69:soft?.26:.43;
     // Pick one swing side at preparation. A moving player may cross the shuttle's
     // X coordinate during the stroke; this must not flip the wrist mid-swing.
-    const changed=kind!==previousShot?.kind||sec<previousTime-.016||
-      (contact&&previousShot?.contact&&Math.hypot(contact.x-previousShot.contact.x,contact.z-previousShot.contact.z)>.01);
     if(changed||reset||sec<-.385)backhand=!!contact&&contact.x>x+.13+smoothedX*clamp(-sec,0,.12)*.54;
     previousShot=shot;previousTime=sec;
     const reverse=shot?.back??backhand;
@@ -204,19 +208,44 @@ export function createRival(scene){
       let lead=side===-1;
       if(lunge>0){
         const goal=V(x+direction*(lead?.34:-.19)+side*.165,jump+.098,z+(lead?.54:-.334));
-        fp.lerp(goal,lunge);
+        // The dive pushes off the rear leg rather than planting a full lunge.
+        fp.lerp(goal,lunge*(kind==='dive'?.23:1));
       }
       if(air>0)fp.lerp(V(x+side*.193,jump+.102+(side<0?.038:.14),z+side*(.236-.46*follow)),air);
-      if(fall)fp.lerp(V(x+.22*side,.12+.15*fall,z-.47+.07*side),fall);
+      if(fall){
+        // The heel peels up before the trailing leg straightens. On recovery
+        // the knee comes back underneath the player before weight returns.
+        fp.lerp(V(x+.22*side,.27,z-.47+.07*side),smooth(.09,.95,fall));
+        fp.y=Math.max(fp.y,.097+.173*smooth(0,.78,fall));
+      }
       let hip=offset(pelvis,side*.099,0,0,hipQ);
       const delta=fp.clone().sub(hip),horizontal=Math.hypot(delta.x,delta.z);
       const allowed=Math.max(.197,Math.sqrt(Math.max(0,(THIGH+SHIN-.015)**2-delta.y**2)));
       if(horizontal>allowed){
         fp.x=hip.x+delta.x*allowed/horizontal;fp.z=hip.z+delta.z*allowed/horizontal;
       }
-      const toe=clamp(.21*lift*step+.48*air*(lead?.35:1)+.25*lunge*(lead?0:1));
+      // Keep the loaded foot fixed in court space. A change of stance first
+      // unloads the sole, then swings it into place before the next plant.
+      if(reset||!foot.last){
+        foot.last=fp.clone();foot.planted=false;foot.clearance=0;foot.heading=legHeading;
+      }
+      const dx=fp.x-foot.last.x,dz=fp.z-foot.last.z,dist=Math.hypot(dx,dz);
+      const grounded=fp.y<.112&&jump<.002&&fall<.12;
+      if(foot.planted&&grounded&&dist<.073&&hip.distanceTo(foot.last)<THIGH+SHIN-.001){
+        fp.x=foot.last.x;fp.z=foot.last.z;
+      }else{
+        const d=Math.min(dist,dt*(speed>1.6?12:7.4));
+        if(d<dist){fp.x=foot.last.x+dx*d/dist;fp.z=foot.last.z+dz*d/dist}
+        const kick=jump>0||fall>.12?0:smooth(.62,4.5,d/Math.max(.0001,dt));
+        foot.clearance=Math.max(foot.clearance-dt*.78,kick*.067);
+        foot.planted=grounded&&foot.clearance<.006&&d<.016;
+        foot.heading=mix(foot.heading,legHeading,1-Math.exp(-dt*28));
+      }
+      fp.y=Math.max(fp.y,.097+foot.clearance);
+      foot.last.copy(fp);
+      const toe=clamp(.21*lift*step+.48*air*(lead?.35:1)+.25*lunge*(lead?0:1)+.24*sin(PI*fall));
       fp.y+=.116*sin(toe);
-      feet.push({side,fp,legHeading,toe});
+      feet.push({side,fp,legHeading:foot.heading,toe});
     }
     pose(rig.hips,pelvis,hipQ);pose(rig.torso,pelvis,chestQ);
     for(const {side,fp,legHeading,toe} of feet){
@@ -258,6 +287,10 @@ export function createRival(scene){
         aim.lerp(lead.clone().addScaledVector(delta.normalize(),reachLimit),f);
       }
       [hand,axis]=strikePlan(lead,idle,shaft0,aim,sec,high,soft,serve,reverse,kind);
+      if(gather<1){
+        hand.lerp(idle,1-gather);
+        axis.lerp(shaft0,1-gather).normalize();
+      }
     }
     const towards=hand.clone().sub(lead);
     if(!contact||Math.abs(sec)>.000001){

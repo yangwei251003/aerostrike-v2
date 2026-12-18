@@ -153,7 +153,7 @@ export async function createView(canvas){
    camera.rotation.set(pitch+kick*.037*motion,yaw,roll+kick*.013*motion+fall*.076*motion,'YXZ')
    fov=mix(fov,opt.fov+motion*(speed*.39+kick*3)+(camera.aspect<1.25?6:0),ease(16))
    camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
-   rival.update({...a,dt,t,ball:q,contact:a.shot?.contact})
+   rival.update({...a,dt,t,reset,ball:q,contact:a.shot?.contact})
    const power=m.decision?clamp(.63+m.power*.37):m.charge||0
    const shot=b.shot&&go&&m.hitter===0&&m.air===0?{...b.shot,time:0}:b.shot
    arms.update({...b,skin:finish(b.skin,opt.plain),shot,reset,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
