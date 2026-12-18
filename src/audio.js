@@ -198,7 +198,10 @@ export function createAudio() {
       graph();
       const decode = async (data) => {
         try {
-          return await ctx.decodeAudioData(bytesOf(data));
+          const bytes = data.startsWith('data:')
+            ? bytesOf(data)
+            : await (await fetch(data)).arrayBuffer();
+          return await ctx.decodeAudioData(bytes);
         } catch {
           return null;
         }

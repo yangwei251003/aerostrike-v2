@@ -2,7 +2,7 @@
 
 手动跑位的第一人称羽毛球单打。用高远球压后场，看到对方转身就准备回中。等对手挥拍，判断该上网搓球，还是留在中后场挡杀。
 
-[下载单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/manual-rally/index.html)　[动作评分](docs/motion-review.md)　[试玩、平衡和联机验证](docs/verification-23.md)　[开场动画与制作说明](scripts/opening/README.md)
+[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/manual-rally/play.html)　[下载单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/manual-rally/index.html)　[动作评分](docs/motion-review.md)　[试玩、平衡和联机验证](docs/verification-23.md)　[开场动画与制作说明](scripts/opening/README.md)
 
 这一版在 `feature/manual-rally` 分支，主分支和原有 Pages 入口保留 2.1。单机文件可离线运行。联机需要双方使用同版房间服。
 
@@ -94,7 +94,7 @@ npm run build
 npm start
 ~~~
 
-构建会生成可直接打开的 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
+构建会生成可直接打开的 index.html 和供静态托管的 play.html。后者的入口约 1.26 MB，另行请求 src 下的图像、声音、字库和视频。静态预览首次打开可能需要点击 Open the page。离线游玩请单独保存 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
 
 ## 版本与来源
 
