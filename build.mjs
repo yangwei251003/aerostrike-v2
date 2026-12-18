@@ -4,7 +4,7 @@ const test=process.argv.includes('--test')
 const bundle=await build({
   entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,minify:true,target:'es2021',
   legalComments:'inline',define:{__TEST__:String(test)},
-  loader:Object.fromEntries(['png','jpg','webp','wav','ogg','mp3','woff2','ttf','bin','glb'].map(x=>['.'+x,'dataurl']))
+  loader:Object.fromEntries(['png','jpg','webp','webm','wav','ogg','mp3','woff2','ttf','bin','glb'].map(x=>['.'+x,'dataurl']))
 })
 const css=await readFile('src/ui.css','utf8')
 const notices=(await Promise.all(['licenses/Barlow.txt','licenses/three.txt','src/audio/CREDITS.md','src/rival/CREDITS.md'].map(p=>readFile(p,'utf8')))).join('\n')

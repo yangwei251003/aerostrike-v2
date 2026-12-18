@@ -20,7 +20,7 @@ wss.on('connection',(ws,req)=>{
  const origin=req.headers.origin
  if(origin&&origin!=='null'&&origin!=='https://yangwei251003.github.io'&&origin!==process.env.GAME_ORIGIN&&
   !['https://','http://'].some(p=>origin===p+req.headers.host)){ws.close(1008);return}
- const c={send:p=>{if(ws.readyState===1&&ws.bufferedAmount<2000000)ws.send(JSON.stringify(p))},close:()=>ws.close()}
+ const c={send:p=>{if(ws.readyState!==1||ws.bufferedAmount>=2000000)return false;ws.send(JSON.stringify(p));return true},close:()=>ws.close()}
  let stamp=Date.now(),count=0
  ws.on('message',data=>{
    const now=Date.now()

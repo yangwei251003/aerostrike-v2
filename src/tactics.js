@@ -54,7 +54,7 @@ export function gradeShot(q,mark,f,opponent,stamina,invalid,serve=false,special=
 // Fixed clocks on both seats. The camera only cuts for the first 2/3 of
 // a signature. The rest returns to first person before normal play resumes.
 export const slowTicks=90,slowFactor=10,cutEnd=27
-export const cutActive=m=>m.slow>cutEnd&&m.state==='flight'&&!!m.special
+export const cutActive=m=>!(m.cue>0)&&m.slow>cutEnd&&m.state==='flight'&&!!m.special
 export const rate=m=>m.slow>0?slowFactor:m.defense>0?3:1
 export function defenseTicks(kind,t){
  if(!['jump','kill','drive','smash'].includes(kind)||t>=.42||t<=0)return 0

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {divePose} from './rules.js'
 import {builder} from './rival/mesh.js'
 import {racket} from './rival/racket.js'
 import {createRival} from './rival.js'
@@ -123,15 +124,22 @@ function createStudio(cloth){
       timeLabel.value=action<0?'准备':ms===0?'触球':(ms>0?'+':'')+ms+' ms'
     }
     const floorReach=model&&demoShot.kind==='dive'?clamp((u+.37)/.26)*clamp((1.05-u)/.40):0
+    // Extend the platform toward the planted palm throughout a dive.
+    const platform=model&&demoShot.kind==='dive'?1:0
+    pod.scale.set(1+platform*.27,1,1+platform*.47)
+    pod.position.z=platform*.32
+    shadow.position.z=platform*(-.21+.34*floorReach)
+    shadow.scale.y=.45+.29*floorReach
     const dist=(rad+adjust*1.28+floorReach*.93)*Math.max(1,(mode==='bird'?.94:.69)/camera.aspect)/zoom
-    if(model)centre.set(0,.91+adjust*.38-floorReach*.24,floorReach*.52)
-    camera.position.setFromSphericalCoords(dist,Math.PI/2-pitch,yaw).add(centre);camera.lookAt(centre)
+    if(model)centre.set(demoShot.back?adjust*.32:0,.91+adjust*.38-floorReach*.24,floorReach*.52)
+    const angle=demoShot.kind==='clear'&&demoShot.back&&model?yaw-.94*adjust:yaw
+    camera.position.setFromSphericalCoords(dist,Math.PI/2-pitch,angle).add(centre);camera.lookAt(centre)
     if(model){
        const {x,y,z,kind,back,rise}=demoShot,contact=V(x,y,z)
        const dive=kind==='dive',jump=kind==='jump'?.38*clamp(1-((u-.015)/.195)**2):0
-       const fall=dive?clamp((u+.18)/.26)*clamp((1.02-u)/.55):0
+       const fall=dive?divePose(u).fall:0
        const serve=kind==='serve',ready=serve&&u<-.236
-       const shot=u>=(serve?-.236:-.4)&&u<(dive?1.02:.6)?{kind,contact,time:u,back:!!back}:null
+       const shot=u>=(serve?-.236:-.4)&&u<(dive?1.02:.6)?{kind,contact,time:u,back:!!back,manual:true}:null
        shuttles.visible=u>-.41&&u<.28
        bird.obj.position.set(0,0,0)
        const travel=u<=0?-u*6:Math.log1p(u*11)*1.35

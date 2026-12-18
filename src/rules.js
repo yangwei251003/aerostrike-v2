@@ -10,6 +10,16 @@ export const players=[
  {name:'许遥',style:'防反',info:'抽挡收拍 −7% · 抽挡偏差 −5%',color:'#cdc3ff'}]
 export const rackets=['均衡','疾风','重锋','细弦']
 export const specs=['标准挥重 · 全面稳定','抽扑收拍 −5% · 高远与杀球速度 −3%','杀球速度 +3% · 抽扑收拍 +5%','搓吊挡偏差 −6% · 平抽速度 −3%']
+// Impact-relative clock shared by simulation, projection and studio.
+// Rig offsets never grant the player any free movement.
+export function divePose(t){
+ const ease=(a,b)=>{const k=clamp((t-a)/(b-a));return k*k*(3-2*k)}
+ const enter=ease(-.205,.075),compress=ease(.048,.18)*(1-ease(.189,.39))
+ const brace=ease(-.07,.094)*(1-ease(.385,.625)),knee=ease(.218,.522)
+ const stand=ease(.442,1.02),push=ease(.223,.64)
+ return {fall:enter*(1-.27*push-.73*stand),brace,knee,stand,compress,
+   prone:enter*(1-.48*push-.52*stand),slide:ease(-.184,.23)*(1-ease(.355,.94))}
+}
 export const shots={serve:'发球',clear:'高远',lift:'挑球',drop:'吊球',net:'搓球',drive:'平抽',smash:'杀球',jump:'跳杀',kill:'扑网',dive:'鱼跃',block:'挡救',miss:'挥空'}
 const recovery={miss:185,serve:200,net:180,block:260,lift:240,drop:250,clear:300,drive:150,kill:220,smash:320,jump:520,dive:1020}
 export const caps={5:9,11:20,15:21,21:30}

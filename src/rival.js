@@ -1,4 +1,6 @@
-import {handReach} from './rules.js'
+import {sculpt} from './arms/skin.js'
+import {pinch,padOffset} from './arms.js'
+import {divePose,handReach} from './rules.js'
 import * as T from 'three';
 import {builder,clamp,smooth,V} from './rival/mesh.js';
 import {uniform,shoe} from './rival/uniform.js';
@@ -39,14 +41,40 @@ function pose(o,p,q,rest=0,scale=1){
 }
 // Two links sharing a stable bend plane. A small longitudinal correction handles the
 // upper edge of the reach envelope without detaching a wrist or a sleeve.
-function solve(rig,a,b,p,end,pole,l1,l2,leg=false,yaw=0){
+function solve(rig,a,b,p,end,pole,l1,l2,dt,leg=false,yaw=0){
   const d=end.clone().sub(p),len=Math.max(d.length(),.02);
   d.normalize();
   const f=Math.max(1,len/(l1+l2-.0006)),u=l1*f,v=l2*f;
   const along=clamp((u*u-v*v+len*len)/(2*len),0,u);
   pole.addScaledVector(d,-pole.dot(d));
   if(pole.lengthSq()<.0001)pole.set(1,0,0);
-  const mid=p.clone().addScaledVector(d,along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,u*u-along*along)));
+  // The elbow/knee travels on the circle where the two link spheres meet.
+  // Rotate within that circle to keep the skin clear of the court.
+  const mid=p.clone().addScaledVector(d,along),radius=Math.sqrt(Math.max(0,u*u-along*along))
+  pole.normalize()
+  // Near a straight arm the projected pole can invert between samples.
+  // Transport the bend plane around the line between the two endpoints.
+  const cache=rig[b].userData
+  const old=dt!=null&&cache.bend?projectToPlane(cache.bend.clone(),d):null
+  if(old){
+    const delta=Math.atan2(d.dot(V().crossVectors(old,pole)),old.dot(pole))
+    const limit=dt*(leg?15:19)
+    if(Math.abs(delta)>limit)pole.copy(old).applyAxisAngle(d,Math.sign(delta)*limit)
+  }
+  const floor=leg?.080:.060
+  if(mid.y+pole.y*radius<floor&&radius>.00001){
+    const lift=Y.clone().addScaledVector(d,-d.y)
+    const slope=lift.length()
+    if(slope>.00001){
+      lift.normalize()
+      const lateral=V().crossVectors(lift,d)
+      if(lateral.dot(old||pole)<0)lateral.negate()
+      const amount=clamp((floor-mid.y)/(radius*slope),-1,1)
+      pole.copy(lift).multiplyScalar(amount).addScaledVector(lateral,Math.sqrt(1-amount*amount))
+    }
+  }
+  cache.bend=pole.clone()
+  mid.addScaledVector(pole,radius);
   function turn(delta){
     const q=new T.Quaternion().setFromUnitVectors(DOWN,delta.normalize());
     return leg?q.multiply(Q(0,yaw,0)):q;
@@ -115,6 +143,15 @@ function strikePlan(shoulder,neutral,embedded,aim,t,high,soft,serve,reverse,kind
     const end=hit.clone().add(V(-.12*dir,snap?-.17:.035,cushion?-.09:.072))
     handKeys=[[-.29,neutral],[-.108,before],[-.039,before.clone().lerp(hit,.46)],[0,hit],[.067,end],[.26,neutral]]
     batKeys=[[-.29,embedded],[-.089,shaft.clone().add(V(.23*dir,.22,-.66)).normalize()],[0,shaft],[.055,shaft.clone().add(V(-.26*dir,snap?-.56:.07,cushion?-.15:.45)).normalize()],[.26,embedded]]
+  }else if(high&&reverse){
+    const load=hand(.18,.044,.327),coil=hand(.322,.226,.247)
+    const lift=hit.clone().lerp(coil,.57)
+    lift.y+=.056
+    const rebound=hit.clone().add(V(.015,kind==='drop'?-.053:-.094,.083))
+    handKeys=[[-.39,neutral],[-.232,load],[-.131,coil],[-.056,lift],[0,hit],
+      [.066,rebound],[.173,hand(.321,.015,.43)],[.38,neutral]]
+    batKeys=[[-.39,embedded],[-.232,V(-.46,.693,.54)],[-.131,V(-.72,-.42,.47)],
+      [-.056,V(-.394,.16,.84)],[0,shaft],[.06,V(.44,.64,.43)],[.175,V(.55,.29,.56)],[.38,embedded]]
   }else if(high){
     const steep=kind==='smash',slice=kind==='drop'
     const out=steep?.063:slice?.098:.083
@@ -142,12 +179,15 @@ function strikePlan(shoulder,neutral,embedded,aim,t,high,soft,serve,reverse,kind
       [-.079,shaft.clone().add(V(.12*dir,-.29,-.57)).normalize()],[0,shaft],
       [.074,kind==='net'?shaft.clone().add(V(.11,.05,.06)):soft?V(dir*.50,.20,.84):V(dir*.25,.38,.91)],[.169,kind==='net'?shaft:V(-dir*.59,.66,.42)],[.46,embedded]];
   }
-  if(reverse&&high)for(const [u,p] of handKeys)if(u!==0&&u>-.4&&u<.52)p.x=2*shoulder.x-p.x
   return [curves(t,handKeys),curves(t,batKeys).normalize()];
 }
 
 export function createRival(scene,print=null){
   let kit=0,{mesh,rig}=build(scene,kit),last=null;
+  const left=sculpt(false,new T.MeshStandardMaterial({roughness:.59,vertexColors:true}))
+  const seam=V(-.012,-.139,.009),holdQ=Q(0,PI,0).multiply(pinch)
+  const edge=padOffset.clone().multiply(V(-1,1,-1)).add(seam.clone().applyQuaternion(holdQ))
+  mesh.add(left)
   const legs=[{},{}],center=V();
   let previousShot=null,previousTime=1,backhand=false,onset=-.40;
   let old=V(0,0,100),phase=0,speed=0,heading=0,tilt=0,smoothedX=0,smoothedZ=0;
@@ -160,7 +200,7 @@ export function createRival(scene,print=null){
       const a=rig[key],b=v.rig[key];b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);
     }
     scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();
-    mesh=v.mesh;rig=v.rig;
+    mesh=v.mesh;rig=v.rig;mesh.add(left);
     mesh.userData.racketCenter=center;
   }
   mesh.userData.racketCenter=center;
@@ -208,15 +248,25 @@ export function createRival(scene,print=null){
     if(changed||reset||sec<-.385)backhand=!!contact&&contact.x>x+.13+smoothedX*clamp(-sec,0,.12)*.54;
     previousShot=shot;previousTime=sec;
     const reverse=shot?.back??backhand;
-    const fall=s.fall||0,split=Math.sin(PI*clamp((s.split||0)/.15));
-    const twist=high?(reverse?1:-1)*(.81*prep-.24*highHit-.65*follow):
+    const dive=kind==='dive'?divePose(sec):null
+    const fall=dive?.fall??s.fall??0
+    const diveYaw=dive?Math.atan2(contact.x-x,Math.max(.15,contact.z-z)):0
+    const runway=Q(0,diveYaw,0),along=(dx,y,dz)=>offset(V(x,0,z),dx,y,dz,runway)
+    const split=Math.sin(PI*clamp((s.split||0)/.15));
+    const thumb=high&&reverse
+    // Stay side-on through a stretched overhead backhand. An early chest
+    // opening carries the straightening upper arm through the face.
+    const reachTurn=thumb?smooth(.24,1.1,contact.x-x):0
+    const shoulderTurn=thumb?gather*span(sec,-.36,-.105,.094,.345):0
+    const twist=thumb?(.96+1.17*reachTurn)*shoulderTurn+.17*prep-.14*follow:high?-.81*prep+.24*highHit+.65*follow:
       serve?(reverse?-.09*weight:-.52*weight+.88*follow):(reverse?.69:-.48)*weight*smooth(.046,-.14,sec)+(reverse?-.42:.42)*follow;
-    const yaw=heading+twist*(1-fall)-fall*direction*.35,hipYaw=heading+twist*.46+.15*lunge+
-      (high?(reverse?1:-1)*(.184*prep-.246*gather*span(sec,-.131,-.026,.052,.28)):0);
+    const yaw=mix(heading+twist,diveYaw+.105,fall)
+    const hipYaw=mix(heading+twist*.46+.15*lunge+
+      (high?(reverse?1:-1)*(.184*prep-.246*gather*span(sec,-.131,-.026,.052,.28)):0),diveYaw,fall);
     let pitch=.24+.095*sprint+.086*feel-.245*highHit-.43*prep+.37*lunge+.27*follow*swing;
-    pitch=mix(pitch+.163*load+.232*land,1.42,fall)
-    const roll=clamp(-smoothedX*.026,-.17,.17)-.32*highHit-direction*lunge*.23
-      -(high?.14*direction*impact:0);
+    pitch=mix(pitch+.163*load+.232*land,1.374+.064*(dive?.compress||0),dive?.prone??fall)
+    const roll=(clamp(-smoothedX*.026,-.17,.17)-.32*highHit-direction*lunge*.23
+      -(high?.14*direction*impact:0))*(1-fall)-.063*fall;
     const chestQ=Q(pitch,yaw,roll),hipQ=Q(0,hipYaw,0);
     const v=speed>.15?V(smoothedX,0,smoothedZ).normalize():V();
     if(!reset)phase=(phase+dt*clamp(1.35+speed*.34,1.35,4.7))%1;
@@ -224,8 +274,13 @@ export function createRival(scene,print=null){
     const stance=.253+.096*split+.041*(1-moving)+.084*lunge-.109*air;
     const pelvis=V(x,jump+.855+.012*sin(t*3.8)+step*(.029*sin(cycle*2)-.039)-.18*lunge+.097*highHit+.015*air-.038*feel,z);
     pelvis.x+=.026*sin(cycle)*moving+direction*(.104*lunge+.088*highHit);
-    pelvis.y=mix(pelvis.y-.065*split-.089*load-.128*land,.205,fall);pelvis.x+=fall*direction*.33;
-    pelvis.z+=.147*lunge+.072*highHit+.29*fall+.095*land;
+    pelvis.y=mix(pelvis.y-.065*split-.089*load-.128*land,.236-.058*(dive?.compress||0),fall)
+    pelvis.z+=.147*lunge+.072*highHit+.095*land
+    if(dive){
+      const base=along(.022,0,.203+.272*dive.slide)
+      pelvis.x=mix(pelvis.x,base.x,fall)
+      pelvis.z=mix(pelvis.z,base.z,fall)
+    }
     if(serve&&!reverse)pelvis.z+=.087*(follow-weight*.65)
     if(contact){
       // Move the mass into a wide stretch before lifting the clavicle.
@@ -279,11 +334,14 @@ export function createRival(scene,print=null){
         const trail=V(x+side*(.208+.048*land),jump+.097+tuck,z+ahead)
         fp.lerp(trail,Math.max(carry,air))
       }
-      if(fall){
-        // The heel peels up before the trailing leg straightens. On recovery
-        // the knee comes back underneath the player before weight returns.
-        fp.lerp(V(x+.22*side,.27,z-.47+.07*side),smooth(.09,.95,fall));
-        fp.y=Math.max(fp.y,.097+.173*smooth(0,.78,fall));
+      if(dive){
+        // Peel the toes off the floor. Draw the racket knee under the hip
+        // while the opposite leg is still trailing, then set the other foot.
+        const fold=lead?dive.knee:smooth(.416,.729,sec)
+        const tuck=Math.sin(PI*fold)
+        const shoe=along(.186*side,.106+.121*span(sec,-.139,-.007,.142,.309)+.107*tuck,
+          -.444+.126*dive.slide+fold*(lead?.622:.173))
+        fp.lerp(shoe,span(sec,-.18,.058,lead?.702:.773,1.015))
       }
       let hip=offset(pelvis,side*.099,0,0,hipQ);
       if(rise>0)fp.y+=rise
@@ -302,7 +360,8 @@ export function createRival(scene,print=null){
       if(foot.planted&&grounded&&dist<.073&&hip.distanceTo(foot.last)<THIGH+SHIN-.001){
         fp.x=foot.last.x;fp.z=foot.last.z;
       }else{
-        const d=Math.min(dist,dt*(speed>1.6?12:7.4));
+        const turnRate=smooth(.1,1.75,speed)
+        const d=Math.min(dist,dt*(5.6+6.4*turnRate));
         if(d<dist){fp.x=foot.last.x+dx*d/dist;fp.z=foot.last.z+dz*d/dist}
         const kick=jump>0||fall>.12?0:smooth(.22,3.3,d/Math.max(.0001,dt));
         foot.clearance=Math.max(foot.clearance-dt*.78,kick*.067);
@@ -312,14 +371,14 @@ export function createRival(scene,print=null){
       fp.y=Math.max(fp.y,.097+foot.clearance);
       foot.last.copy(fp);
       const toe=clamp(.21*lift*step+rise*1.12+.48*air*(lead?.35:1)+.25*lunge*(lead?0:1)+.24*sin(PI*fall));
-      fp.y+=.116*sin(toe);
+      fp.y+=.161*sin(toe);
       feet.push({side,fp,legHeading:foot.heading,toe});
     }
     pose(rig.hips,pelvis,hipQ);pose(rig.torso,pelvis,chestQ);
     for(const {side,fp,legHeading,toe} of feet){
       const k=side<0?'R':'L',hip=offset(pelvis,side*.099,0,0,hipQ);
-      const pole=V(.4*side,fall,1).applyQuaternion(hipQ);
-      solve(rig,'thigh'+k,'shin'+k,hip,fp,pole,THIGH,SHIN,true,legHeading);
+      const pole=V(.4*side,-.78*fall,1).applyQuaternion(hipQ);
+      solve(rig,'thigh'+k,'shin'+k,hip,fp,pole,THIGH,SHIN,reset?null:dt,true,legHeading);
       pose(rig['shoe'+k],fp,Q(toe,legHeading,0));
     }
     const headPos=offset(pelvis,0,.615,.029,chestQ);
@@ -342,6 +401,12 @@ export function createRival(scene,print=null){
     pose(rig.yoke,pelvis.clone().add(elevation),chestQ);
     const idle=offset(pelvis,-.282,.278-.078*feel+(.028+.009*feel)*sin(3.17*t)+.085*sin(cycle)*moving,.516-.065*sin(cycle)*moving,hipQ);
     const shaft0=V(.12+.068*sin(t*2.1),.89,.39+.06*sin(cycle)*moving).applyQuaternion(hipQ).normalize();
+    if(dive){
+      // During the push-up the racket stays beyond the supporting shoulders.
+      // Do not aim for the standing guard while the chest is still horizontal.
+      idle.lerp(along(-.327,.226,1.329),fall)
+      shaft0.lerp(V(-.54,.26,.78).applyQuaternion(runway),fall).normalize()
+    }
     let hand=idle,axis=shaft0;
     if(shot&&contact){
       const aim=from(contact),delta=aim.clone().sub(lead);
@@ -365,12 +430,23 @@ export function createRival(scene,print=null){
       const max=armLength+.004*impact;
       if(towards.length()>max)hand.copy(lead).addScaledVector(towards.normalize(),max);
     }
+    if(dive){
+      // Keep the far edge of the oval above the floor on the backswing.
+      // For a low contact adjust shaft pitch around the hand, not arm length.
+      const minY=(.139-hand.y)/sweet
+      if(axis.y<minY&&Math.abs(sec)>.00001){
+        const flat=V(axis.x,0,axis.z).normalize()
+        axis.copy(flat).multiplyScalar(Math.sqrt(Math.max(0,1-minY*minY)))
+        axis.y=clamp(minY,-1,1)
+      }
+    }
     const palmDir=hand.clone().sub(lead).normalize();
     const wrist=hand.clone().addScaledVector(palmDir,-palmLength);
     const leading=high?gather*span(sec,-.17,-.088,-.052,.025):0
-    const bend=V(reverse&&!soft?.64:-.74,-.81+.88*prep+.36*leading,
+    const bend=thumb?V(.75,-.64+.87*prep+.55*leading,.77+.21*leading+.25*impact):
+      V(reverse&&!soft?.64:-.74,-.81+.88*prep+.36*leading,
       -.56-.8*impact+1.25*leading).applyQuaternion(hipQ);
-    solve(rig,'upperR','forearmR',lead,wrist,bend,UP,FORE);
+    solve(rig,'upperR','forearmR',lead,wrist,bend,UP,FORE,reset?null:dt);
     const facing=V(.12*sin(t*1.6)*(1-weight),serve?.18:0,1).applyQuaternion(Q(0,heading*.5,0));
     let batQ=racketFrame(axis,facing);
     if(!reset){
@@ -388,22 +464,32 @@ export function createRival(scene,print=null){
     center.copy(hand).addScaledVector(axis,sweet);
     const offIdle=offset(pelvis,.401,.238+.048*sin(t*3.4)+.118*sin(cycle+PI)*moving,.368+.09*sin(cycle)*moving,hipQ);
     let offMark=offIdle;
+    const hold=s.ready?1:serve?1-smooth(-.213,-.027,sec):0
     if(high){
       offMark.lerp(off.clone().add(V(.125,.491,.327)),prep);
       offMark.lerp(off.clone().add(V(.224,-.419,.119)),Math.max(highHit,follow));
     }else if(s.ready||serve){
-      const hold=s.ready?1:1-smooth(-.213,-.027,sec)
-      if(hold&&s.ball)offMark.lerp(from(s.ball).add(V(.076,.061,-.109)),hold)
-      if(serve)offMark.lerp(off.clone().add(V(.36,-.215,reverse?.342:-.19)),(1-hold)*weight)
+      if(serve)offMark.lerp(off.clone().add(V(.36,-.215,reverse?.342:-.19)),weight)
+      if(hold&&s.ball)offMark.lerp(from(s.ball).add(edge),hold)
     }else if(weight){
       offMark.lerp(off.clone().add(V(.46-.12*lunge,-.17,-.18-.126*lunge)),weight);
     }
-    if(fall)offMark.lerp(V(pelvis.x+.34,.132,pelvis.z+.875),smooth(0,.76,fall));
+    const plant=dive?.brace||0
+    if(dive){
+      offMark.lerp(along(.32,.27,1.014),fall)
+      offMark.lerp(along(.34,.0346,1.096),plant)
+    }
     const spare=offMark.clone().sub(off)
     if(spare.length()>UP+FORE-.001)offMark.copy(off).addScaledVector(spare.normalize(),UP+FORE-.001)
     pose(rig.capR,lead,chestQ);pose(rig.capL,off,chestQ);
-    const ql=solve(rig,'upperL','forearmL',off,offMark,V(.66,-1,-.81),UP,FORE);
-    pose(rig.handL,offMark,ql);
+    const ql=solve(rig,'upperL','forearmL',off,offMark,V(.66,-1,-.81),UP,FORE,reset?null:dt);
+    // Identical vertex and pad calibration at both ends of the court.
+    left.quaternion.copy(ql).multiply(Q(PI,0,0))
+    if(hold)left.quaternion.slerp(holdQ,hold)
+    if(dive)left.quaternion.slerp(runway.multiply(Q(PI/2,0,0)).multiply(Q(0,PI,0)),smooth(.22,.87,fall))
+    left.position.copy(offMark).sub(seam.clone().applyQuaternion(left.quaternion))
+    left.morphTargetInfluences[0]=hold?.86*smooth(.068,.82,1-hold):.68+.32*plant
+    mesh.userData.freeWrist=offMark
     old.set(x,0,z);last=t;
   }
   update({t:0,x:0,z:-3});

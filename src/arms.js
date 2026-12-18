@@ -30,8 +30,8 @@ const gripRoll=Q().setFromAxisAngle(UP,-Math.atan2(.391,.897))
 export const restAxis=V(.17,1,.17).normalize()
 // Millimetre calibration of the two finger pads to the outside of the skirt.
 // Ball coordinates always denote the centre of the cork's hemispherical base.
-const pinch=Q().set(-.55276,-.5793,-.13565,.5835).normalize()
-const padOffset=V(-.0176,.07759,.02047)
+export const pinch=Q().set(-.55276,-.5793,-.13565,.5835).normalize()
+export const padOffset=V(-.0176,.07759,.02047)
 export function presentedBall(b,t,server,elapsed){
   const s=server?-1:1,drop=clamp((elapsed-.032)/.204,0,1)**2
   return V(b.x+s*(.02+.06*drop),lerp(1.421+.008*sin(t*2.26),1.10,drop),b.z-s*(.62+.11*drop))
@@ -128,6 +128,15 @@ export function createArms(scene,camera){
       const send=pose(grip.clone().add(V(-.095*sign,tap?-.13:.032,block?.074:-.068)),axis.clone().add(V(-sign*.25,tap?-.61:.13,block?.09:-.5)),V(-sign*.12,tap?.51:-.27,1))
       const close=kind==='dive'?.81:block?.31:tap?.24:.19
       keys=[[-.27,idle],[-.084,ready],[0,hit],[block?.088:.046,send],[close,idle]]
+    }else if(high&&back){
+      // Thumb grip, elbow first. The head trails the hand and rebounds
+      // after forearm supination instead of wrapping across the body.
+      const load=pose(V(.037,-.106,-.394),V(.52,.69,-.50),V(-.28,.32,1))
+      const coil=pose(V(-.184,.046,-.373),V(.55,-.20,-.82),V(.76,.29,.51))
+      const lead=pose(grip.clone().lerp(coil.p,.54),V(.013,.45,-.89),V(.76,.26,.62))
+      const rebound=pose(grip.clone().add(V(.045,-.069,-.077)),V(-.54,.49,-.70),V(.19,.71,.61))
+      const guard=pose(V(-.097,-.119,-.52),V(-.63,.19,-.56),V(.36,.43,.62))
+      keys=[[-.38,idle],[-.224,load],[-.121,coil],[-.048,lead],[0,hit],[.06,rebound],[.167,guard],[.39,idle]]
     }else if(high){
       const take=pose(V(.45,.035,-.131), V(.31,.75,.62),V(-.75,-.45,.24));
       const load=pose(V(.37,.255,.034),V(.38,.14,.96),V(-.52,-.81,.24));
@@ -138,7 +147,6 @@ export function createArms(scene,camera){
       const cross=pose(V(chop?.14:-.044,steep?-.186:chop?.012:-.04,-.47),
         V(-.76,steep?-.66:chop?-.21:-.05,-.48),V(.15,.65,.68));
       const finish=pose(V(chop?.245:.085,steep?-.34:-.243,-.41),V(-.36,-.7,-.52),V(.7,.25,.83));
-      if(back){take.p.x=-.08;load.p.x=-.15;snap.p.x-=.11;cross.p.x=.37;finish.p.x=.33;}
       keys=[[-.35,idle],[-.21,take],[-.099,load],[-.028/speed,snap],[0,hit],
         [.035/speed,follow],[.113/speed,cross],[.224,finish],[.415,idle]];
     } else {
@@ -192,7 +200,7 @@ export function createArms(scene,camera){
     if(s.reset){palm=null;last=start=null;previousKind='';clock=-1;}
     const idle=prep(false,t,energy,vx,vz,power,aimX);
     const serve=prep(true,t,energy,vx,vz,power,aimX);
-    let grip=ready?serve:idle,load=.30-.20*power;
+    let grip=ready?serve:idle,load=.44-.26*power;
     const h=shot?shot.time:1;
     if(shot&&shot.contact){
       if(shot.kind!==previousKind||h<clock-.006){
@@ -220,7 +228,7 @@ export function createArms(scene,camera){
     const height=step(grip.p.y,-.25,.32)
     const across=style?.back&&shot?step(h,-.27,-.055)*(1-step(h,.06,.23)):0
     const rightElbow=fromEye(.32+.009*vx+.066*height-.19*across,
-      -.46+.153*height-.08*across-.15*(s.fall||0),-.096-.12*height).add(origin)
+      -.46+.153*height+(style?.high?.15:-.08)*across-.15*(s.fall||0),-.096-.12*height-.15*across).add(origin)
     const axis=UP.clone().applyQuaternion(grip.q);
     const cue=rightElbow.clone().sub(racket.position).normalize()
     // As the forearm rises through the stroke the elbow comes forward.
@@ -232,7 +240,8 @@ export function createArms(scene,camera){
       const oldAxis=UP.clone().applyQuaternion(palm)
       const align=Q().setFromUnitVectors(oldAxis,axis).multiply(palm)
       const freedom=1-Math.abs(axis.dot(cue))
-      knuckles=align.rotateTowards(knuckles,(s.dt??1/60)*23*step(freedom,.004,.13))
+      const rate=across>0?14:19
+      knuckles=align.rotateTowards(knuckles,(s.dt??1/60)*rate*step(freedom,.012,.18))
     }
     palm=knuckles
     const shoulder=fromEye(.211,-.275,.065).add(origin)
@@ -258,7 +267,10 @@ export function createArms(scene,camera){
         pos.add(V(-.364*away,.20*away-.48*away**2,.205*away))
         open=.86*step(away,.068,.82)
       }
-      if(support>0)pos=home.lerp(V(-.32,-.57,-.38),support).add(origin)
+      if(support>0){
+        pos=home.add(origin).lerp(V(-.31,.16-origin.y,-.38).add(origin),support)
+        open=.68+.32*support
+      }
       const elbow=V(-.361,-.527,-.10).add(origin);
       if(point)elbow.y+=point*.27;
       body.left.update(pos,hand,elbow,open,fromEye(-.21,-.27,.06).add(origin));

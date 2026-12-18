@@ -21,6 +21,7 @@ export const demos=[
  {name:'后场劈吊',kind:'drop',x:-.44,y:2.31,z:.54,rise:-.19},
  {name:'正手杀球',kind:'smash',x:-.32,y:2.49,z:.52,rise:-.52},
  {name:'反手挡杀',kind:'block',x:.52,y:.77,z:.86,rise:.52,back:true},
- {name:'网前轻搓',kind:'net',x:-.46,y:1.31,z:.92,rise:.27}]
+ {name:'网前轻搓',kind:'net',x:-.46,y:1.31,z:.92,rise:.27},
+ {name:'极限反手',kind:'clear',x:1.16,y:2.34,z:.38,rise:1.06,back:true}]
 export const swatch=n=>'#'+n.toString(16).padStart(6,'0')
 export const artIndex=(o,plain=false)=>o.player+12*o.main+(plain?0:4*(o.skin||0)+48*(o.suit||0))

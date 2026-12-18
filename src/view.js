@@ -87,7 +87,7 @@ function shuttle(scene){
     obj.quaternion.setFromUnitVectors(up,axis)
     angle=presenting?0:angle+dt*(flying?49:1);head.rotation.y=angle
     obj.position.copy(q)
-    streak.visible=!!(fx&&flying&&d>.65)
+    streak.visible=!!(fx&&flying&&m.flight&&d>.65)
     if(!streak.visible)return
     const lateral=V().subVectors(cam.position,q).cross(v).normalize().multiplyScalar(.021*obj.scale.x)
     for(let i=0;i<=10;i++){

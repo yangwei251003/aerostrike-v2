@@ -13,9 +13,17 @@ export class Lobby{
  constructor(onResult=()=>{}){this.rooms=new Map();this.onResult=onResult}
  receive(c,p,now=Date.now()){
    if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.op!=='string')return
-   if(p.op==='pong'){if(c.stamp===p.t){c.ping=clamp(now-c.stamp,0,500);c.stamp=0}return}
+   if(p.op==='pong'){
+     if(c.stamp&&c.stamp===p.t){
+       // Median guards a single blocked event loop or retransmission.
+       c.samples=[...(c.samples||[]).slice(-4),clamp(now-c.stamp,0,500)]
+       c.ping=c.samples.slice().sort((a,b)=>a-b)[(c.samples.length-1)>>1]
+       c.stamp=0
+     }
+     return
+   }
    if(c.room)return c.room.input(c,p,now)
-   if(p.version!==protocol)return sendError(c,'版本不一致，请双方都从同一个 2.2 房间地址打开')
+   if(p.version!==protocol)return sendError(c,'版本不一致，请双方都从同一个 2.3 房间地址打开')
    let room=this.rooms.get(p.code)
    if(p.op==='create'){
      let code
@@ -143,7 +151,9 @@ export class Room {
    }
    if(p.op==='hold'&&m.actors[i].cool<=0&&m.state==='flight'&&m.turn===i&&m.eta>m.window&&!b.held&&['long','touch','attack'].includes(p.action))b.held={action:p.action,time:m.time}
    if(p.op==='hit'){
-     const lag=Math.min(.08,(c.ping||0)/2000)
+     // Only round trips measured by this socket can relax a late press.
+     // Never award a point, change a flight or rewind a grounded shuttle here.
+     const lag=Math.min(.10,(c.ping||0)/2000)
      const charge=b.held?.action===p.action&&m.time-b.held.time>=.38?1:0
      b.held=null;m.request(p.action,charge,i,lag,reject)
      this.nextSend=0
@@ -153,6 +163,12 @@ export class Room {
    this.game=id();this.final=null;this.count++;this.status='play';this.until=0
    this.queue=[];this.debt=0;this.last=now;this.nextSend=0;this.oldPath=null
    this.m=new Match({online:true,mode:this.mode,first:this.first,feint:this.seats.map(s=>s.feint),kits:this.seats.map(b=>b.kit)},(name,p)=>{
+     if(name==='hit'&&p.special){
+       // Schedule the orbit after a brief shared impact hold. A fast seat
+       // waits for the slower seat's receipt instead of cutting on arrival.
+       const rtt=Math.max(...this.seats.map(s=>s.c?.ping||0))
+       this.m.cue=Math.ceil(clamp(.028+rtt/2000,.035,.146)/step)
+     }
      if(name==='hint'){this.nextSend=0}
      this.queue.push([name,p])
      if(name==='hit'||name==='ready'){
@@ -167,15 +183,24 @@ export class Room {
  push(now,full=false){
    const m=this.m
    if(!m)return
+   const sequence=this.sequence=(this.sequence??0)+1
    for(const [i,b] of this.seats.entries()){
      if(!b.c||!b.live)continue
-     const state=perspective(m,i,full||m.flight!==this.oldPath)
+     // Each flight snapshot is independently decodable after a skipped
+     // launch frame. Only the six trajectory parameters go over the wire.
+     const state=perspective(m,i,full||m.state==='flight'||b.needPath||m.flight!==this.oldPath)
+     state.heldKeys=m.inputs[i]
      if(this.final||this.status==='ended')state.log=review(m,i)
      state.ack=b.seq
+     state.sequence=sequence
+     state.sent=now
+     state.rtt=b.c.ping||0
+     state.buffered=m.requests.some(r=>r.i===i&&r.buffer)
+     state.frozen=this.status==='frozen'||this.status==='resume'
      if(i===1&&this.mode==='predict'&&state.result)state.result.reason=state.result.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜')
-     out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n,v])=>n!=='over'&&(n!=='hint'||v.i===i)).map(e=>e[0]==='hint'?['hint',{i:0,text:e[1].text}]:eventFor(e,i,this.mode==='coop'))})
+     b.needPath=out(b.c,'frame',{game:this.game,state,events:this.queue.filter(([n,v])=>n!=='over'&&(n!=='hint'||v.i===i)).map(e=>e[0]==='hint'?['hint',{i:0,text:e[1].text}]:eventFor(e,i,this.mode==='coop'))})===false
    }
-   this.queue=[];this.nextSend=now+32;this.oldPath=m.flight
+   this.queue=[];this.nextSend=now+(m.state==='flight'||m.state==='serve'?22:40);this.oldPath=m.flight
  }
  complete(now){
    const m=this.m

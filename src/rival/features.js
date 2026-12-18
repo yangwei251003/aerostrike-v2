@@ -1,4 +1,4 @@
-import {arm,leg,offhand,cranium} from './forms.js';
+import {arm,leg,cranium} from './forms.js';
 import {C,smooth,tau} from './mesh.js';
 export const skin=0xc87950;
 
@@ -87,8 +87,7 @@ export function limbs({shape,ball,loft,strand},s){
   },s<0);
   // Continue the skin inside the sleeve and close the fold where the elbow bends.
   loft(up,18,[[-.082,.044],[-.143,.049],[-.193,.047],[-.224,.042],[-.245,.036]],([y,r],a)=>[s*.002+r*Math.sin(a),y,r*Math.cos(a),C(skin,.88)],true);
-  if(s===1)shape('handL',offhand,(x,y,z)=>[x-.379+.32*(y-.858),y-.858,z-.067+.31*(y-.858),C(0xd58860)]);
-  else{
+  if(s<0){
     const b='handR';
     loft('bridge',14,[[.018,.027],[0,.031],[-.022,.029],[-.046,.025],[-.076,.018]],
       ([y,r],a)=>[r*Math.sin(a),y,r*Math.cos(a),C(skin,1.07)],true);
@@ -100,7 +99,7 @@ export function limbs({shape,ball,loft,strand},s){
     strand(b,0xd98d62,[[-.029,-.009,-.023,.016],[-.005,.009,-.026,.014],[.011,.019,-.024,.011],[.022,.019,-.009,.009],[.021,.003,.006,.007]]);
   }
   // Tendons, sweat cuff and ribbed socks cover the junctions at the wrists and ankles.
-  for(const [bone,h,r,d,c] of [[lower,-UP-FORE+.033,.037,.039,s===-1?0xf2eee5:0x24212b],[shin,-THIGH-SHIN+.071,.043,.049,0xf2f4ed]]){
+  for(const [bone,h,r,d,c] of [[lower,-UP-FORE+.033,s===1?.031:.037,s===1?.032:.039,s===-1?0xf2eee5:0x24212b],[shin,-THIGH-SHIN+.071,.043,.049,0xf2f4ed]]){
     const sock=bone===shin;
     loft(bone,24,[-1.02,-1,-.9,-.7,-.5,0,.42,.58,.65,.82,.91,1,1.02],(v,a)=>{
       const radial=(Math.abs(v)>1?.58:1)*(1+.022*Math.cos(a*10)+.024*Math.sin(v*24)+(sock?.065*v:0));

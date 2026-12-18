@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>凌空 2.2 · AEROSTRIKE | 第一人称羽毛球</title>
+<title>凌空 2.3 · AEROSTRIKE | 第一人称羽毛球</title>
 <meta name="theme-color" content="#061219">
 <link rel="icon" href="data:,">
 <style>/*CSS*/</style></head>
@@ -30,9 +30,13 @@
 <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14H11L10 22 20 9H13Z"/></symbol></defs></svg>
 <canvas id="court"></canvas>
 <div id="menu">
-  <div id="poster"></div>
+  <video id="poster" loop muted playsinline preload="auto" aria-label="凌空双人对战短片，轻点画面或按 Esc 返回"></video>
+  <div class="movieControls">
+    <button id="watch" aria-label="欣赏无字短片" title="点击画面或按 Esc 返回"><svg><use href="#play"/></svg>对决短片</button>
+    <button id="movieMotion" aria-label="暂停背景动画"><svg><use href="#stop"/></svg></button>
+  </div>
   <header>
-    <div class="brand"><svg><use href="#mark"/></svg><i>AEROSTRIKE</i><strong class="edition">2.2</strong></div>
+    <div class="brand"><svg><use href="#mark"/></svg><i>AEROSTRIKE</i><strong class="edition">2.3</strong></div>
     <nav>
       <button data-op="kit"><svg><use href="#shirt"/></svg>球员装备</button>
       <button data-op="wear"><svg><use href="#cube"/></svg>3D 工坊</button>
@@ -83,10 +87,10 @@
     <div id="status"></div><div id="equip"></div><div id="task"></div>
   </div>
   <div id="top">
-    <div id="stats"><span id="pace"></span><span id="count"></span></div>
     <button data-op="expand" title="全屏 U" aria-label="全屏"><svg><use href="#expand"/></svg></button>
     <button data-op="pause" title="暂停 Esc" aria-label="暂停"><svg><use href="#stop"/></svg></button>
   </div>
+  <div id="stats"><span id="pace"></span><span id="count"></span></div>
   <div id="cinema" hidden><strong></strong><small></small></div>
   <div id="grade" hidden></div><div id="lineCall" hidden></div>
   <div id="ret"></div>

@@ -34,7 +34,7 @@ function decode(str,Type){
   for(let i=0;i<raw.length;++i)arr[i]=raw.charCodeAt(i);
   return new Type(arr.buffer);
 }
-function sculpt(rightSide,mat){
+export function sculpt(rightSide,mat){
   const [m,faces,ao,spread]=rightSide?right:left;
   const open=spread&&decode(spread,Int8Array);
   const v=decode(m,Int16Array), f=decode(faces,Uint16Array),occ=decode(ao,Uint8Array);
@@ -49,7 +49,9 @@ function sculpt(rightSide,mat){
       const pressure=1-smooth(18,31,Math.hypot(x,z));
       c=skinColor(occ[j/3]/255*(1-.20*pressure),
         .52*gauss(z+27,13)+.43*gauss(x+27,11),.33*gauss(z-18,32));
-      dx=-trigger*max(0,-x*.15);dy=trigger*4.4;dz=-trigger*3.;
+      // Relax the lower finger pads while keeping the wrist seam fixed.
+      const fingers=(1-smooth(-2,14,x))*smooth(-47,-30,y)*(1-smooth(18,34,y));
+      dx=-trigger*max(0,-x*.15)+fingers*x*.057;dy=trigger*4.4;dz=-trigger*3+fingers*z*.057;
     }else{
       dx=open[j]*.5;dy=open[j+1]*.5;dz=open[j+2]*.5;
       c=skinColor(occ[j/3]/255,.65*gauss(y+28,42)+.1*gauss(z+10,5),.35*gauss(z-18,13));

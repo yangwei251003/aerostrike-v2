@@ -3,14 +3,14 @@ import {Remote} from './sync.js'
 import {weekly,challenge,guidance,bestOf} from './formats.js'
 import {actionFor,codeFor,combo,controlsHelp,label,lessonKeys,movementHelp,rebind,restoreBindings,slots} from './controls.js'
 import {contactNow,inReach,lateWindow,stroke} from './rules.js'
-import {armed,axis,fault,margin,signatures,specialAction,cutActive} from './tactics.js'
+import {armed,axis,fault,margin,signatures,specialAction,cutActive,rate} from './tactics.js'
 import {extra,names,validSkin,acquire,safe} from './interface.js'
 import {Match,target,players,shots,rackets,kit,caps,modes} from './game.js'
 import {Replay} from './replay.js'
 import {step,clamp} from './flight.js'
 import {createView} from './view.js'
 import {createAudio} from './audio.js'
-import cover from './art/intercept.png'
+import {opening} from './opening.js'
 import still from './art/shuttle.png'
 import {mount,detach,command} from './studio.js'
 import {catalog} from './atelier.js'
@@ -25,7 +25,7 @@ const show=(id,v)=>el(id).hidden=!v
 const ui=el('overlay'),section=$('section'),court=el('court'),audio=createAudio()
 const face=new FontFace('Barlow','url('+title+')')
 document.fonts.add(face);face.load()
-el('poster').style.backgroundImage='url('+cover+')'
+
 
 const dataKey='aerostrike-v2-manual'
 let old={}
@@ -35,6 +35,9 @@ const opt={level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0
 delete opt.assist
 if(!opt.manualVersion)opt.fov=Math.max(78,opt.fov)
 opt.fov=Number.isFinite(opt.fov)?clamp(opt.fov,60,92):78
+for(const [k,lo,hi,defaultValue] of [['mapScale',.7,1.75,1.15],['mapOpacity',.25,1,.94]]){
+ opt[k]=Number.isFinite(opt[k])?clamp(opt[k],lo,hi):defaultValue
+}
 opt.manualVersion=1
 opt.binds=restoreBindings(opt.binds)
 const key=id=>label(opt,id)
@@ -46,12 +49,23 @@ if(!validSkin(opt.skin,rec))opt.skin=0
 let tab='suit',draft={},wearFrom='',lastBreath=-5
 const rendered=()=>tryOn?{...opt,...draft,plain:false}:opt
 const save=()=>{try{localStorage.setItem(dataKey,JSON.stringify({opt,rec}))}catch{}}
+function updateMapSettings(){
+ const root=document.documentElement.style
+ root.setProperty('--map-size',String(opt.mapScale))
+ root.setProperty('--map-alpha',String(opt.mapOpacity))
+ const sample=el('mapSample')
+ if(!sample)return
+ const m=game?.plan?game:{p:{x:-.95,z:4.1},a:{x:.72,z:-3.4},plan:{x:.78,z:2.25},incoming:true,flight:{},ball:{x:.58,z:.74}}
+ map(m,sample.getContext('2d'))
+}
 const sync=()=>{
+  updateMapSettings()
   const b=players[opt.rival]
   text('level',b.name+' · '+names[opt.level]);text('goal',opt.goal+' 分局')
   audio.volumes(opt.sfx,opt.music,opt.crowd,opt.cue)
 }
 sync()
+opening(el('menu'),opt,audio,save)
 let game=null,view=null,pane='',scene='menu',stage=0,prev='',last=performance.now(),debt=0,slow=0,transit=false
 let pageIndex=0
 let hideTime=0,flash=0,pressed='',heldSince=0,source=''
@@ -111,7 +125,10 @@ function modal(p){
     body=grid([[rec.games,'标准赛完赛'],[rec.quick,'快速对战'],[rec.online,'好友赛完赛'],[rec.wins,'标准赛胜场'],[rec.onlineWins||0,'好友赛胜场'],[rec.tours,'巡回赛冠军'],[rec.speed,'最高球速 km/h'],[rec.best,'最长回合 · 拍'],[rec.perfect,'精准击球']])+(rec.recent||[]).slice(0,4).map(x=>row(x.void?'无结果':x.win?'胜':'负',x.score.join(' – ')+'　'+safe(x.reason))).join('')+'<p>战绩保存在当前浏览器。专项训练不计入比赛记录。</p>'+primary('back','返回')
    }else if(p==='options'){
     tag='SETTINGS';h='比赛设置'
-    body='<div class="settings"><div><h3>音量与镜头</h3>'+
+    body='<div class="mapSetup"><div><h3>右上角小地图</h3>'+
+      range('地图大小','mapScale',70,175)+range('不透明度','mapOpacity',25,100)+
+      '</div><div class="mapPreview"><canvas id="mapSample" width="256" height="422" aria-label="小地图预览"></canvas></div></div>'+
+      '<div class="settings"><div><h3>音量与镜头</h3>'+
       range('击球','sfx')+range('场馆','crowd')+range('提示','cue')+range('音乐','music')+range('镜头动感','motion')+range('垂直视角','fov',60,92,1)+range('瞄准灵敏度','sens',60,155)+
       row('画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+
       '</div><div><h3>操控与提示</h3>'+
@@ -120,7 +137,7 @@ function modal(p){
     tag='TIME OUT';h='暂停'
     body=game?.opts.online?primary('resume','继续 · 比赛仍在进行')+btn('retire','退出比赛'):primary('resume','继续比赛')+(film?.available?btn('playback','回看最近几拍　P'):'')+btn('help','操作指南')+btn('options','比赛设置')+btn('reset','重新开始本场')+btn('home','返回主菜单')
    }else if(p==='analysis'){
-    tag='RALLY REVIEW   /   2.2';h='逐分复盘'
+    tag='RALLY REVIEW   /   2.3';h='逐分复盘'
     const rows=game.log.slice().reverse().slice(pageIndex*8,pageIndex*8+8)
     const [advice]=guidance(game)
     body='<p>'+advice+'　右侧体力已计入恢复。</p>'+rows.map(z=>row(
@@ -148,6 +165,7 @@ function modal(p){
    }
    const art=['drill','week','learn','tour','more','online','lobby','help','stats','level','goal','trainingEnd'].includes(p)
    section.innerHTML=(p==='summary'?'':closeButton)+'<div class="heading'+(art?' still':'')+'"><div class="tag">'+tag+'</div><h2 id="dialogTitle">'+h+'</h2></div>'+body
+   if(p==='options')updateMapSettings()
    if(art){const img=new Image();img.src=still;img.alt="";section.querySelector(".heading").prepend(img)}
    section.scrollTop=scroll
    if(p==='wear'||p==='kit')mount(el('turntable'),p==='kit'?'suit':tab,p==='kit'?opt:{...opt,...draft},()=>audio.hit('drive',.94,'player',0,false,opt.main,0,true))
@@ -341,13 +359,13 @@ function targets(m){
  m.aimFault=m.aimTarget?fault(m.aimTarget,0,serving,m.side):''
  m.shortFault=m.shortTarget?fault(m.shortTarget,0,serving,m.side):''
 }
-function map(){
- const {a,p,ball,flight:f}=game,c=ctx
+function map(m=game,c=ctx){
+ const {a,p,ball,flight:f}=m
  c.clearRect(0,0,256,422)
  c.fillStyle='#237465ac';c.fillRect(toX(-2.59),toZ(-6.7),176,348)
- if(game.serviceSide){
+ if(m.serviceSide){
    c.fillStyle='#8cff9a88'
-   c.fillRect(128,toZ(-6.7),game.serviceSide*88,26*4.74)
+   c.fillRect(128,toZ(-6.7),m.serviceSide*88,26*4.74)
  }
  c.strokeStyle='#c2d9dc99';c.lineWidth=3;c.strokeRect(toX(-2.59),toZ(-6.7),176,348);c.beginPath()
  for(const s of [-1,1]){
@@ -363,17 +381,17 @@ function map(){
    if(short){c.beginPath();c.arc(toX(v.x),toZ(v.z),12,0,Math.PI*2);c.stroke()}
    else c.strokeRect(toX(v.x)-11,toZ(v.z)-11,22,22)
  }
- aimMark(game.aimTarget,game.shortAim,game.aimFault)
- aimMark(game.shortTarget,true,game.shortFault)
- if(game.state==='point'&&f&&!f.net){
-   c.strokeStyle=game.result.out?'#ff6458':'#c7ff67';c.lineWidth=4
+ aimMark(m.aimTarget,m.shortAim,m.aimFault)
+ aimMark(m.shortTarget,true,m.shortFault)
+ if(m.state==='point'&&f&&!f.net){
+   c.strokeStyle=m.result.out?'#ff6458':'#c7ff67';c.lineWidth=4
    c.beginPath();c.arc(toX(f.target.x),toZ(f.target.z),10,0,Math.PI*2);c.stroke()
  }
- if(game.incoming&&!f.net&&!game.failed){
+ if(m.incoming&&!f.net&&!m.failed){
    c.strokeStyle='#88eeff';c.lineWidth=4;c.beginPath()
-   c.ellipse(toX(game.plan.x),toZ(game.plan.z),29,21,0,0,Math.PI*2);c.stroke()
+   c.ellipse(toX(m.plan.x),toZ(m.plan.z),29,21,0,0,Math.PI*2);c.stroke()
    c.fillStyle='#60d7ff2b';c.fill()
-   c.beginPath();c.moveTo(toX(p.x),toZ(p.z));c.lineTo(toX(game.plan.x),toZ(game.plan.z));c.stroke()
+   c.beginPath();c.moveTo(toX(p.x),toZ(p.z));c.lineTo(toX(m.plan.x),toZ(m.plan.z));c.stroke()
  }
  dot(p,11,'#fff');dot(a,11,'#ff713e');dot(ball,6,'#daff36')
 }
@@ -381,7 +399,8 @@ function updateHud(q){
  const m=game,serve=m.state==='ready',point=m.state==='point',guide=opt.help
  const eta=m.eta
  const can=m.incoming&&!m.flight.net&&!m.decision&&!m.failed&&eta>=-lateWindow
- const sweet=Math.abs(eta-Math.min(.165,(m.plan?.c.t||1)*.59))<=.064
+ const inputDelay=m.opts.online?Math.min(.10,(m.rtt||0)*.0005)/rate(m):0
+ const sweet=Math.abs(eta-inputDelay-Math.min(.165,(m.plan?.c.t||1)*.59))<=.064
  hudInfo(m)
  text('pScore',m.score[0]);text('aScore',m.score[1])
  el('pl').classList.toggle('serving',!m.server);el('op').classList.toggle('serving',!!m.server)
@@ -426,14 +445,15 @@ function updateHud(q){
  show('guide',!point&&guide)
  if(guide)html('guide',serve&&!m.server&&!m.feeding?'<b>你发球</b>'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+'　·　鼠标控制落点':
   '<kbd>WASD</kbd> 走位'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+k('Space','进攻')+'<kbd>H</kbd> 指南')
- text('mapLabel',point?'落地位置':m.incoming?'蓝圈 · 接球':m.serviceSide?'发球目标':'落点')
+ const netDelay=m.opts.online&&m.age>=.156
+ text('mapLabel',netDelay?'等待同步':point?'落地位置':m.incoming?'蓝圈 · 接球':m.serviceSide?'发球目标':'落点')
  const c=can?contactNow(m):null
  const diveLesson=m.opts.mode==='learn'&&m.opts.feed===4
  const near=can&&c&&(inReach(m.p,c,0)||diveLesson&&Math.hypot(m.p.x-c.x,m.p.z-c.z)<=1.75&&m.p.z>c.z)
  const open=near&&eta<=m.window&&m.p.cool<=0
  const direction=can?movementHelp(m.p,m.plan):''
  const prep=serve&&!m.feeding&&!m.server&&!m.lockout
- const winding=!m.failed&&m.decision&&(m.incoming||m.state==='serve'&&!m.server)
+ const winding=!m.failed&&(m.decision||m.predicted)&&(m.incoming||m.state==='serve'&&!m.server)
  const blocked=m.incoming&&m.flight.net
  const warn=!m.incoming&&m.state==='flight'&&m.a.shot?.time<0&&['smash','kill','jump'].includes(m.a.shot.kind)
  const late=m.incoming&&!m.decision&&!m.failed&&!can&&!blocked
@@ -441,7 +461,7 @@ function updateHud(q){
  let tip=''
  if(serve)tip=m.feeding?m.server?'准备接球':'准备防守':m.lockout?'等待预测':prep?'点击发球 · 手动跑位':'准备接发'
  else if(m.incoming&&m.failed)tip='挥空 · 距离不足'
- else if(winding)tip=m.state==='serve'?'发球':(m.decision.special?skill.name:shots[m.decision.kind])+' · 已引拍'
+ else if(winding)tip=m.state==='serve'?'发球':(m.decision?.special?skill.name:shots[m.decision?.kind||m.predicted.shot.kind])+' · 已引拍'
  else if(warn)tip='对手准备下压 · 回中防守'
  else if(blocked)tip='来球未过网'
  else if(late)tip='错过击球点'
@@ -462,7 +482,7 @@ function updateHud(q){
  const max=.76
  el('meter').style.display=can&&eta<max?'block':'none'
  $('#meter i').style.left=clamp(1-eta/max)*100+'%'
- const center=Math.min(.165,(m.plan?.c.t||1)*.59)
+ const center=Math.min(m.window-.015,inputDelay+Math.min(.165,(m.plan?.c.t||1)*.59))
  const bar=$('#meter span')
  bar.style.left=clamp(1-(center+.064)/max)*100+'%'
  bar.style.right=clamp((center-.064)/max)*100+'%'
@@ -849,8 +869,11 @@ function networkEvent(p){
    }
    const first=game.frame<0||p.state.attempt!==game.attempt
    if(!game.apply(p.state))return
-   if(first){identify();view.draw(game,rendered(),.016,true);updateHud(null)}
-   for(const [e,d] of p.events)events(e,d)
+   if(first){game.cueHit=null;identify();view.draw(game,rendered(),.016,true);updateHud(null)}
+   for(const [e,d] of p.events){
+     if(e==='hit'&&d.special&&game.cue>0)game.cueHit=d
+     else events(e,d)
+   }
    // Draw the actual contact packet even if the next animation frame is late.
    // All decisions, clocks and scoring still come from the room.
    if(p.events.some(([e,d])=>e==='hit'&&d.special)&&scene==='play'&&!document.hidden){
@@ -887,7 +910,12 @@ function networkTick(dt){
  if(dx||dy)aim(m.aim.x+dx*dt*2.8,m.aim.y+dy*dt*2.8)
  if(now-controlsAt>30){m.send('control',controlPacket(m));controlsAt=now}
  if(pressed&&m.incoming){m.charge=clamp((m.time-heldSince)/.38);if(m.eta < -lateWindow)cancelHold()}
- m.advance(dt);flash*=Math.exp(-dt*23)
+ m.advance(dt)
+ if(m.cueHit&&!m.cue){
+   if(m.special&&m.state==='flight')events('hit',m.cueHit)
+   m.cueHit=null
+ }
+ flash*=Math.exp(-dt*23)
  targets(m)
  const q=view.draw(m,rendered(),dt)
  updateHud(q)

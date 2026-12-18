@@ -2,7 +2,7 @@ import {debit,stretchCost,recover,tired} from './endurance.js'
 import {fly,clamp,step} from './flight.js'
 import {players,shots,side,actor,resetActor,kit,legalKit,attributes,stroke,redirect,lane,hand,reach,cost,maxVel,baseType,edge,newStats,chooseContact,move,seedRng} from './rules.js'
 import {newFormat,prepare,recordHit,settle,feed} from './formats.js'
-import {inReach,contactNow,lateWindow,slowTicks,slowFactor} from './rules.js'
+import {divePose,inReach,contactNow,lateWindow,slowTicks,slowFactor} from './rules.js'
 import {target,fault,armed,specialAction,gradeShot,defenseTicks} from './tactics.js'
 export {target}
 export * from './rules.js'
@@ -38,7 +38,7 @@ export class Match{
  bot(i){return this.opts.bots||(!this.opts.online&&i===1)}
  service(i){const b=this.actors[i];return {x:b.x+side(i)*.08,y:1.1,z:b.z-side(i)*.73}}
  ready(retry=false){
-   this.slow=this.defense=0;this.special=null;this.fault='';this.lastKind=null;this.receivable=false;this.miss=null
+   this.cue=this.slow=this.defense=0;this.special=null;this.fault='';this.lastKind=null;this.receivable=false;this.miss=null
    this.requests=[];this.attempt++;this.state='ready';this.elapsed=this.air=this.rally=this.charge=0
    this.plan=this.flight=this.decision=this.result=null;this.failed=false
    this.switches=[false,false];this.confirm=[false,false];this.flips=[false,false]
@@ -207,7 +207,7 @@ export class Match{
      if(skill===3)b.cool*=.66
    }
    const attr=attributes(b,kind),boost=d?.boost||0
-   const power=serve?.85:special==='rush'?(skill===2?1.04:skill===3?.99:skill===1?.93:.96):clamp(.78+.22*q+.04*boost-.045*tired(b.energy),0,1.04)
+   const power=serve?.85:special==='rush'?(skill===2?1.00:skill===3?.99:skill===1?.93:.96):clamp(.78+.22*q+.04*boost-.045*tired(b.energy),0,1.04)
    const velocity=skill===2&&kind==='smash'?72:maxVel[kind]||58
    const budget=serve?Infinity:Math.min(velocity,velocity*(special==='rush'?1:.94)*power*attr.speed)
    let risk=0
@@ -217,7 +217,7 @@ export class Match{
      goal.x+=side(i)*r*Math.cos(a);goal.z+=side(i)*r*Math.sin(a)
      // A lower tape margin drives the smash faster or cuts the soft shot
      // tighter, without a speed multiplier applied to an airborne shuttle.
-     if(special==='rush'&&['smash','kill','drive'].includes(kind))risk=skill===2?.039:skill===3?.043:.025
+     if(special==='rush'&&['smash','kill','drive'].includes(kind))risk=skill===2?.022:skill===3?.043:.025
      else if(special==='veil')risk=skill===1?.111:skill===2?.074:.054
      else if(q<.73&&!special)risk=(.73-q)*this.random()*1.9
    }
@@ -246,6 +246,9 @@ export class Match{
    if(!feeding)recordHit(this,i,kind,f,d)
    this.params=params;this.flight=f;this.ball=f.at(0);this.air=0;this.hitter=i;this.state='flight';this.elapsed=0
    this.delay=this.bot(j)?[.22,.155,.105][o.level]+this.random()*[.07,.065,.06][o.level]:.058
+   // A telegraphed overhead allows an earlier split step. Counter players
+   // read the wind-up sooner, but still cover the actual distance on foot.
+   if(this.bot(j)&&['jump','smash'].includes(kind))this.delay=Math.max(.068,this.delay-(this.actors[j].player===3?.048:.024))
    this.plan=chooseContact(f,this.actors[j],j,.058)
    if(feeding&&o.mode==='learn'&&o.feed===4)this.plan.c=f.frames.find(v=>v.t>f.crossing&&v.y<=.52)||this.plan.c
    this.receivable=false;this.actors[j].rushed=this.actors[j].shot?.kind==='miss'&&this.actors[j].cool>0
@@ -311,8 +314,8 @@ export class Match{
      if(c.y<.66&&dist(c,b)>1.31&&this.eta>=.18&&b.energy>=.3)action='dive'
      else if(c.y>1.68&&abs(c.z)<1.4)action='attack'
      else if(!tight&&c.y>=1.94&&r()<([.15,.32,.52][l]+(plan===2?.015:0)+(this.rally>9?.25:0)))action=c.y>=2.35&&this.eta>=.18&&b.energy>.3&&r()<.5?'jump':'attack'
-     else if(flat&&c.y>=.9&&r()<(plan===3?.43:.39))action='drive'
-     else if((shallow||r()<(plan===1?.41:.36))&&r()<.70)action='touch'
+     else if(flat&&c.y>=.9&&r()<(plan===3?.34:.39))action='drive'
+     else if((shallow||r()<(plan===1?.48:.36))&&r()<.70)action='touch'
      if(r()<[.16,.09,.04][l]){aim={x:r()-.5,y:r()};action='long'}
      else {
       const dir=abs(trend)===3?-s*Math.sign(trend):away
@@ -334,7 +337,9 @@ export class Match{
      aim.y=clamp(aim.y*.57,-.55,.46)
      if(armed(b)&&!this.training&&o.mode!=='coop'&&dist(c,b)<1.06&&
         (b.player!==2||c.y>1.94)){
-       action=action==='touch'||b.player===2&&abs(opp.z)>4.65?'veil':'rush'
+       const openNet=b.player===2&&abs(opp.z)>4.65||b.player===3&&abs(opp.z)>3.78
+       action=action==='touch'||openNet?'veil':'rush'
+       if(b.player===3&&action==='rush')aim.x=Math.sign(aim.x||1)*Math.max(.635,Math.abs(aim.x))
        if(b.player===0){
          aim.x=Math.sign(aim.x||1)*Math.max(.665,Math.abs(aim.x))
          if(action==='rush')aim.y=-.44
@@ -412,6 +417,7 @@ export class Match{
    if(this.state==='over')return
    // Both seats consume the same slow-motion and fast-defense clocks in
    // fixed steps. Commands arriving between simulated frames stay queued.
+   if(this.cue>0){this.cue--;return}
    if(this.slow>0){if(--this.slow%slowFactor)return}
    else if(this.defense>0&&--this.defense%3)return
    this.flush()
@@ -430,7 +436,7 @@ export class Match{
          a.sounded=true;this.emit('swing',{i,s:{kind:a.kind}})
        }
        b.jump=a.kind==='jump'?.38*clamp(1-((a.time-.015)/.195)**2):0
-       if(a.kind==='dive')b.fall=clamp((a.time+.18)/.26)*clamp((1.02-a.time)/.55)
+       if(a.kind==='dive')b.fall=divePose(a.time).fall
        if((a.kind==='jump'&&a.time>=.21||a.kind==='dive'&&a.time>=.12)&&!a.landed){
          a.landed=true;this.emit('step',{i,b:{x:b.x},mag:6,fall:a.kind==='dive'})
        }

@@ -1,7 +1,7 @@
-import {fly,clamp} from './flight.js'
-import {players,side,hand,stroke,lateWindow,inReach,contactNow} from './rules.js'
-import {target,rate,specialAction,armed} from './tactics.js'
-export const protocol=4
+import {fly,clamp,step} from './flight.js'
+import {players,side,hand,stroke,lateWindow,inReach,contactNow,move,divePose} from './rules.js'
+import {target,slowFactor,cutActive,specialAction,armed} from './tactics.js'
+export const protocol=5
 function vec(v,s){
  if(!v)return null
  const p={x:s*v.x,y:v.y,z:s*v.z}
@@ -24,7 +24,7 @@ export function perspective(m,i,full=false){
  actors[1].energy=approx(actors[1].energy)
  const response={
    time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
-   slow:m.slow,special:m.special,defense:m.defense,fault:m.fault,lastKind:m.lastKind,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
+   cue:m.cue,slow:m.slow,special:m.special,defense:m.defense,fault:m.fault,lastKind:m.lastKind,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
    opts:{mode:m.opts.mode,assist:false,online:true,goal:m.opts.goal,level:0},
    ball:vec(m.ball,s),actors,score:coop?m.score.slice():pair(m.score),games:pair(m.games),history:m.history.map(pair),stats:m.totals[i],
    pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
@@ -60,37 +60,120 @@ export function eventFor([name,p],i,coop=false){
  return [name,p]
 }
 export class Remote {
- constructor(send){this.send=send;this.keys={};this.aim={x:0,y:0};this.charge=0;this.speed=1;this.frame=-1;this.log=[]}
- apply(data){
-   if(data.frame<this.frame)return false
-   if(data.attempt!==this.attempt&&data.state==='ready'&&data.server===0)this.aim={x:-data.side*.37,y:0}
+ constructor(send){
+   this.pendingMoves=[]
+   this.send=(op,meta)=>{
+     const seq=send(op,meta)
+     if(seq&&op==='control'){
+       this.pendingMoves.push({seq,at:performance.now(),keys:{...meta.keys}})
+       if(this.pendingMoves.length>18)this.pendingMoves.shift()
+     }
+     if(op==='release')this.pendingMoves.length=0
+     return seq
+   }
+   this.keys={};this.aim={x:0,y:0};this.charge=0;this.speed=1;this.frame=-1;this.log=[]
+   this.age=0;this.sequence=-1;this.offset=Infinity;this.rtt=0
+ }
+ apply(data,now=performance.now()){
+   // Multiple snapshots can share a game tick during a signature cut.
+   // A new attempt can also roll the simulation back to the last serve.
+   if(data.sequence!=null&&data.sequence<=this.sequence)return false
+   if(data.attempt<this.attempt||data.attempt===this.attempt&&data.frame<this.frame)return false
+   const restart=data.attempt!==this.attempt||data.frozen||this.frozen
+   if(restart&&data.state==='ready'&&data.server===0)this.aim={x:-data.side*.37,y:0}
    const v=this.predicted
-   if(v&&(v.attempt!==data.attempt||v.rally!==data.rally||data.ack>=v.seq||data.decision||data.failed||data.state==='point'))this.predicted=null
-   if(this.predicted)data.actors[0].shot={...v.shot,time:Math.min(-.024,v.shot.time+data.time-v.at)}
-   const old=this.actors
-   if(data.path){
+   if(v&&(restart||v.rally!==data.rally||data.ack>=v.seq&&!data.buffered||data.decision||data.failed||data.state==='point'))this.predicted=null
+
+   const old=this.actors,continuing=!restart&&this.state==='flight'&&data.state==='flight'
+   const same=continuing&&this.rally===data.rally
+   const newFlight=restart||!this.flight||data.rally!==this.rally||data.hitter!==this.hitter
+   if(data.state==='flight'&&newFlight&&!data.path)return false
+   if(restart)this.pendingMoves.length=0
+   else this.pendingMoves=this.pendingMoves.filter(x=>x.seq>data.ack)
+   if(data.path&&newFlight){
      const [from,to,kind,power,risk,cap]=data.path
      this.flight=fly(from,to,kind,power,risk,cap??Infinity)
+   }else if(data.state==='ready'||data.state==='serve')this.flight=null
+   let lead=0
+   if(Number.isFinite(data.sent)){
+     // The offset between clocks need not be known. Subtract the shortest
+     // observed transit time to isolate additional queueing on a late packet.
+     const half=clamp(data.rtt*.5,0,110)
+     const sample=now-data.sent-half
+     if(restart||!Number.isFinite(this.offset))this.offset=sample
+     this.offset=Math.min(sample,this.offset+.25)
+     lead=clamp((now-data.sent-this.offset)*.001,0,.145)
+     if(same&&this.presented!=null)lead=Math.max(lead,clamp((this.presented-data.sent)/1000,0,.16))
+     this.presented=data.sent
    }
-   if(data.state==='ready'||data.state==='serve')this.flight=null
-   if(old&&this.attempt===data.attempt&&this.state==='flight'&&data.state==='flight'){
+   // Keep the immutable wire snapshot available for comparison and replay.
+   Object.assign(this,data)
+   this.actors=data.actors.map(b=>({...b,shot:b.shot?{...b.shot}:null}))
+   if(this.predicted)this.actors[0].shot={...v.shot,time:Math.min(-.024,v.shot.time+Math.max(0,data.time-v.at))}
+   ;[this.p,this.a]=this.actors;this.ai=players[this.a.player];this.age=0
+   if(lead&&!data.frozen)this.project(lead)
+   if(data.state==='flight'&&data.heldKeys&&this.pendingMoves.length&&
+     !this.slow&&!this.defense&&!this.cue&&!this.decision&&!this.predicted&&!data.frozen){
+     // Reapply unacknowledged input edges on the authoritative pose. Using
+     // the latest direction for the whole RTT would overshoot a reversal.
+     const shadow={...data.actors[0],work:null,shot:data.actors[0].shot?{...data.actors[0].shot}:null}
+     const horizon=lead+clamp(data.rtt*.0005,0,.115)
+     let keys=data.heldKeys,elapsed=0
+     const replayUntil=end=>{
+       while(elapsed<end-1e-7){
+         const delta=Math.min(step,end-elapsed)
+         if(shadow.shot)shadow.shot.time+=delta
+         move(shadow,0,shadow,keys,true,delta)
+         elapsed+=delta
+       }
+     }
+     for(const change of this.pendingMoves){
+       replayUntil(clamp(horizon-(now-change.at)*.001,0,horizon))
+       keys=change.keys
+     }
+     replayUntil(horizon)
+     const {x,z,vx,vz}=shadow
+     Object.assign(this.p,{x,z,vx,vz})
+   }
+   if(continuing&&!cutActive(this)&&!this.cue){
      for(let j=0;j<2;j++){
-       const b=data.actors[j],a=old[j]
-       if(Math.hypot(a.x-b.x,a.z-b.z)<.35){b.x=a.x*.24+b.x*.76;b.z=a.z*.24+b.z*.76}
+       const b=this.actors[j],a=old[j],distance=Math.hypot(a.x-b.x,a.z-b.z)
+       if(distance>.46||b.shot&&Math.abs(b.shot.time)<.055)continue
+       // Correct small prediction errors over several displays, never across
+       // a serve/reset or while the camera is anchored to a contact.
+       const keep=(j?.24:.56)*(1-distance/.46)
+       b.x+=(a.x-b.x)*keep;b.z+=(a.z-b.z)*keep
      }
    }
-   Object.assign(this,data)
-   ;[this.p,this.a]=this.actors;this.ai=players[this.a.player];this.age=0
    return true
  }
  advance(dt){
-   if(this.age>.06)return
-   this.age+=dt;dt/=rate(this)
+   if(this.frozen||this.age>=.16)return
+   const duration=clamp(dt,0,.16-this.age)
+   this.age+=duration;this.project(duration)
+ }
+ project(seconds){
+   if(this.presented!=null)this.presented+=seconds*1000
+   // Consume the exact remaining portion of each slow phase. Even if the
+   // next packet is late, both cameras leave the cut at the same server time.
+   if(this.cue>0){
+     const hold=Math.min(seconds,this.cue*step)
+     this.cue=hold>=this.cue*step?0:this.cue-hold/step
+     seconds-=hold
+   }
+   let dt=0
+   for(const [key,ratio] of [['slow',slowFactor],['defense',3]]){
+     if(!(this[key]>0))continue
+     const used=Math.min(seconds,this[key]*step)
+     this[key]=used>=this[key]*step?0:this[key]-used/step
+     dt+=used/ratio;seconds-=used
+   }
+   dt+=seconds
+   if(this.state==='over'||dt<=0)return
    this.time+=dt;this.elapsed+=dt
    if(this.predicted&&this.p.shot)this.p.shot.time=Math.min(-.024,this.p.shot.time+dt)
-   // Interpolate service hands and the falling cork on the same clock.
-   // Only the launch packet can advance the stroke past impact.
    if(this.state==='serve'){
+     // Only the launch packet can advance the stroke past impact.
      const shot=this.actors[this.server].shot
      if(shot?.kind==='serve')shot.time=Math.min(0,this.elapsed-.236)
      return
@@ -98,7 +181,26 @@ export class Remote {
    if(this.state!=='flight'||!this.flight)return
    this.air=Math.min(this.flight.end,this.air+dt)
    this.ball=this.flight.at(this.air)
-   for(const a of this.actors){a.x+=a.vx*dt;a.z+=a.vz*dt;if(a.shot&&!(a===this.p&&this.predicted))a.shot.time+=dt}
+   for(const b of this.actors){
+     const a=b.shot
+     if(a&&!(b===this.p&&this.predicted)){
+       const waiting=a.time<0&&!a.missed&&a.kind!=='miss'
+       a.time=waiting?Math.min(-.001,a.time+dt):a.time+dt
+       if(a.kind==='dive')b.fall=divePose(a.time).fall
+       if(a.kind==='jump')b.jump=.38*clamp(1-((a.time-.015)/.195)**2)
+     }
+     if(b===this.p&&!cutActive(this)){
+       // Run the same acceleration, key-up brake and boundaries. Never debit
+       // energy or award stats for predicted steps. No input moves the opponent.
+       const shadow={...b,work:null}
+       for(let left=dt;left>1e-7;left-=step)move(shadow,0,shadow,this.keys,true,Math.min(step,left))
+       b.x=shadow.x;b.z=shadow.z;b.vx=shadow.vx;b.vz=shadow.vz
+     }else{
+       b.x=clamp(b.x+b.vx*dt,-3.19,3.19)
+       const s=b===this.p?1:-1
+       b.z=s*clamp((b.z+b.vz*dt)*s,.58,7.42)
+     }
+   }
  }
  get incoming(){return this.state==='flight'&&this.hitter===1&&!this.fault}
  get eta(){return this.plan?this.plan.c.t-this.air:10}

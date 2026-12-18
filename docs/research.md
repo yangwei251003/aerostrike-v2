@@ -1,5 +1,11 @@
 # 设计、来源与验证
 
+## 2.3 反手和鱼跃
+
+沿用下方的实战与教学取样，另对照 [Badminton Insight 反手高远、吊球和杀球的图解](https://badminton-insight.com/how-to-play-a-backhand-clear-drop-and-smash/)。转身留出挥拍空间，肘先收低，再由肩髋转动配合前臂加速，触球后转回防守。游戏里用相对触球时间控制手和拍杆的不同轨迹，避免让手腕独自承担整个转体幅度。
+
+对照 [Badminton Justin 鱼跃分解](https://www.badmintonjustin.com/badminton-advice/a-quick-guide-on-badminton-dives-when-how-to-reasons-to-use)中的非持拍手支撑、短挥拍、屈臂缓冲和腿部回位。游戏以非持拍掌为固定支点，持拍侧保留出拍空间，再收膝、抬髋和落脚。它简化了双手的载荷分配。文中的教学动作只用于检查姿势先后，所用位移、角度上限与恢复时间由游戏测定。镜头和模型测试见[2.3 复测](verification-23.md)。
+
 ## 2.2 动作取材与验证
 
 先读[世界羽联 Shuttle Time 教师手册，第 5 至 7 模块](https://www.badminton.org.au/wp-content/uploads/2022/11/1.-BWF-ST-Teachers-Manual_Inclusivity_ENGLISH.pdf)，分别核对 V 形握拍、反手拇指参与、前场跨步、后场侧身和非持拍臂的作用。再用以下公开演示确定动作先后。时间是视频播放位置，慢放片段不能直接当作真实用时。

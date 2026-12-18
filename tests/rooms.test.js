@@ -247,3 +247,32 @@ test('2.2 · early release cancels a buffered hit and grip feedback stays on the
  send(1,'release')
  wait(160);eq(m.decision,null);eq(m.requests.length,0)
 })
+
+test('2.3 · skip the launch frame, decode a later trajectory and ignore the stale launch on both sides',()=>{
+ const {send,players,wait,r}=setup()
+ const viewers=players.map(p=>{
+   const v=new Remote(()=>{})
+   ok(v.apply(p.packet('frame').state))
+   return v
+ })
+ send(0,'hit',{action:'long',aim:{x:-.23,y:-.44}})
+ wait(245)
+ const launches=players.map(p=>p.packet('frame').state)
+ send(1,'control',{keys:{KeyA:true}})
+ wait(55)
+ for(const [j,p] of players.entries()){
+   const later=p.packet('frame').state,viewer=viewers[j]
+   ok(later.sequence>launches[j].sequence)
+   eq(!!later.heldKeys.KeyA,j===1)
+   ok(later.path&&later.path.length>=5)
+   eq(viewer.apply({...later,path:undefined}),false)
+   ok(viewer.apply(later))
+   eq(viewer.apply(launches[j]),false)
+   ok(viewer.flight)
+   const ball=viewer.flight.at(r.m.air)
+   ok(Math.abs(ball.x-(j?-1:1)*r.m.ball.x)<1e-6)
+   ok(Math.abs(ball.z-(j?-1:1)*r.m.ball.z)<1e-6)
+   viewer.advance(.015)
+   ok(Number.isFinite(viewer.ball.y))
+ }
+})
