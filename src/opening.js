@@ -1,4 +1,4 @@
-import clip from './art/singles.webm'
+import clip from './art/sea-breeze.mp4'
 import poster from './art/cover.jpg'
 
 // The menu is the only place that decodes video. The match and replays

@@ -2,11 +2,11 @@
 
 第一人称羽毛球，支持电脑键鼠与手机触控。单打、双打都能独自开赛，也能和朋友在同一网络里组队。镜头自动追球，鼠标或左上摇杆负责选落点。
 
-[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/play.html)　[单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/index.html)　[实战与测试记录](docs/verification-24.md)　[动作评分](docs/motion-review.md)　[开场动画](scripts/opening/README.md)
+[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/play.html)　[单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/index.html)　[实战与测试记录](docs/verification-24.md)　[动作评分](docs/motion-review.md)　[开场动画](scripts/sky/README.md)
 
 ![双打中轮到自己接球，左上选择落点，左下移动，右上看全场，右下出拍](docs/doubles-24.png)
 
-这一版从 2.3 的 `926ecf6` 分出，代码、静态试玩页和离线文件都在 `feature/doubles-mobile`。原分支与主分支的 Pages 首页保持原样。第一次打开静态试玩页可能要点击 **Open the page**。手机建议横屏，竖屏也能打。[查看竖屏画面](docs/portrait-24.png)
+这一版从 2.3 的 `926ecf6` 分出，合入了 2.3.1 的开场更新 `94cc05f`。代码、静态试玩页和离线文件都在 `feature/doubles-mobile`。原分支与主分支的 Pages 首页保持原样。第一次打开静态试玩页可能要点击 **Open the page**。手机建议横屏，竖屏也能打。[查看竖屏画面](docs/portrait-24.png)
 
 ## 手机上手
 
@@ -29,7 +29,7 @@
 - **松键微调** 默认开启。距推荐站位 1.1 米以内才生效，最高每秒 0.78 米，接近中心逐渐停稳。再次按 WASD 即可接管。发球、远球、搭档接球和死球时不会替你追球。
 - **自动跑位** 适合先熟悉击球和落点。**纯手动** 适合练习精确的启停。点左下角或在设置中切换三档。
 - **入门单机** 可在对方出球后提前轻点基础击球，快球和临近触球时会放慢。比赛设置可关闭延长接球时间。训练、较高难度和联机沿用各自节奏。
-- 小地图大小与透明度可以调整。首页循环播放 16 秒的无字回合，点「对决短片」从头带声音看，点画面或按 Esc 返回。
+- 小地图大小与透明度可以调整。首页循环播放 18 秒的无字动画，点「海风过网」从头带声音看，点画面或按 Esc 返回。
 
 ## 双打分工
 
@@ -122,6 +122,8 @@ npm start
 ## 版本与来源
 
 2.4.0 加入单机与联机双打、手机双摇杆和俯视图、电脑松键微调及自动跑位。追球镜头与瞄准分离，调整入门回球节奏。联机协议为 6，房主与玩家均使用此版本。[本版验证](docs/verification-24.md)
+
+2.3.1 将首页短片更换为新的 1080p 二维动画，配有独立乐谱、球场音效和播放封面。游戏规则及房间协议沿用 2.3.0。
 
 2.3.0 增加动态首页、自定义小地图和极限反手预览，重做鱼跃支撑与起身。调整强攻和反击策略，加入本地移动预测、联机绝技同步和球路恢复。房间协议已升级，双方使用同一版客户端和服务端。详见[动作、平衡和实机记录](docs/verification-23.md)。
 

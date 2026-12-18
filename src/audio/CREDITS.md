@@ -22,3 +22,7 @@
 | AlaskaRobotics | [Freesound 221568](https://freesound.org/people/AlaskaRobotics/sounds/221568/) | 掌声、环境底声 |
 
 `court.wav` 为上述素材经剪辑、变调、滤波、合成和分层混合后制成的单声道采样库。每段录音的位置及长度见 `cues.js`。`stands.mp3` 为观众反应和掌声经相位随机化、混合滤波噪声得到的立体声环境循环。原录音保留 CC0 许可，新增制作部分随项目按 MIT 许可提供。
+
+## 2.3.1 片头《海风过网》
+
+短片使用独立创作的 12 小节配乐。钢琴、大提琴、小提琴和打击乐由 [Versilian Studios Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) 的单音采样编曲，单音授权为 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。羽毛球、球拍和鞋底声来自上列 court.wav，并配有独立合成的气流、触拍共鸣和球馆反射。游戏实战沿用原有混音。
