@@ -125,11 +125,11 @@ function lightMap(){
   f.addColorStop(.42,'#8eb2ff19');f.addColorStop(1,'#64b7ff00');c.fillStyle=f;c.fillRect(0,0,256,256)
  })
 }
-export function venue(world,tex){
+export function venue(world,tex,compact=false){
  const scene=new T.Group();world.add(scene);scene.name='End change'
  tex.colorSpace=T.SRGBColorSpace
  tex.wrapS=T.RepeatWrapping
- const bg=mesh(scene,new T.SphereGeometry(43,112,90),flat(0xa0b1c9,tex),0,.22,0)
+ const bg=mesh(scene,new T.SphereGeometry(43,compact?72:112,compact?52:90),flat(0xa0b1c9,tex),0,.22,0)
  bg.material.side=T.BackSide;bg.rotation.y=-.89
  const uv=bg.geometry.attributes.uv
  for(let i=0;i<uv.count;i++){

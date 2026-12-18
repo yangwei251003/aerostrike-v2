@@ -1,3 +1,4 @@
+import {layout,viewport,FramePacer} from './screen.js'
 import {responseRate} from './tracking.js'
 import {canIntercept,team} from './doubles.js'
 import {detectTouch,touchControls} from './mobile.js'
@@ -34,8 +35,12 @@ const dataKey='aerostrike-v2-manual'
 let old={}
 try{old=JSON.parse(localStorage.getItem(dataKey)||localStorage.getItem('aerostrike-v2'))||{}}catch{}
 const opt={touch:detectTouch(),autoRun:true,footwork:'fine',beginnerTime:true,level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
-  cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:detectTouch()?0:1,fov:78,sens:1,...old.opt}
+  cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:1,fov:78,sens:1,...old.opt}
 delete opt.assist
+// 2.4 stored the low mobile preset even when the user never opened settings.
+if(opt.touch&&!opt.adaptiveQuality&&opt.quality===0)opt.quality=1
+opt.adaptiveQuality=true
+if(![0,1,2].includes(opt.quality))opt.quality=1
 const movementModes={fine:'松键微调',auto:'自动跑位',manual:'纯手动'}
 if(!Object.hasOwn(movementModes,opt.footwork))opt.footwork='fine'
 function movementKeys(m){
@@ -94,6 +99,7 @@ const myKit=()=>kit(opt.player,opt.main,opt.reserve,tryOn?draft.skin:validSkin(o
 let freeze=false,film,restore
 const touch=touchControls(opt,()=>game,()=>scene==='play'&&!pane&&(!game?.opts.online||!netFrozen),submit,save,toast)
 
+layout(opt.touch)
 const icon=s=>'<svg><use href="#'+s+'"/></svg>'
 const btn=(op,label,style='soft')=>'<button class="'+style+'" data-op="'+op+'">'+label+'</button>'
 const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
@@ -123,7 +129,7 @@ function modal(p){
     body=[5,11,15,21].map(v=>choose('goal'+v,v+' 分制','净胜两分 · '+caps[v]+' 分封顶',v===opt.goal)).join('')
    }else if(p==='help'){
     tag='CONTROLS';h='打好第一拍'
-    body=opt.touch?'<p>左上摇杆选落点，向上打深、向下打网前，松手保留位置。开球时只在对角亮区内选点。</p><p>左下摇杆控制脚步，推到底冲刺。自动跑位时推杆接管，松手继续跟球。右上俯视图中，白点是你，青点是搭档，橙点是对手。</p><p>来球后点高远、吊球或进攻，提前点会预备这一拍。大招满能量后点按释放，瞄向网前可轻放。</p>'+primary('back','返回'):controlsHelp(opt,row,primary)
+    body=opt.touch?'<p>左下摇杆选落点，向上打深、向下打网前，松手保留位置。开球时只在对角亮区内选点。</p><p>左上摇杆控制脚步，推到底冲刺。自动跑位时推杆接管，松手继续跟球。转动手机或点比分左侧的旋转键，横竖屏都能接着打。右上俯视图中，白点是你，青点是搭档，橙点是对手。</p><p>来球后点高远、吊球或进攻，提前点会预备这一拍。大招满能量后点按释放，瞄向网前可轻放。</p>'+primary('back','返回'):controlsHelp(opt,row,primary)
    }else if(p==='tour'){
     tag='OPEN SERIES';h='巡回挑战'
     body='<p>依次击败四位对手，拿下巡回赛奖杯。每场 15 分三局两胜，落败后可以重试当前场。</p>'+
@@ -142,14 +148,14 @@ function modal(p){
       '</div><div class="mapPreview"><canvas id="mapSample" width="256" height="422" aria-label="小地图预览"></canvas></div></div>'+
       '<div class="settings"><div><h3>音量与镜头</h3>'+
       range('击球','sfx')+range('场馆','crowd')+range('提示','cue')+range('音乐','music')+range('镜头动感','motion')+range('垂直视角','fov',60,92,1)+range('瞄准灵敏度','sens',60,155)+
-      row('画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+
+      row(opt.touch?'画质 · 自适应':'画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+
       '</div><div><h3>操控与提示</h3>'+
       toggle('临场变线 · 跨区消耗 2 点','feint')+toggle('两次点按蓄力','twoTap')+toggle('单按冲刺 · 松开方向键结束','sticky')+row('球路提示与小地图',btn('helpToggle',opt.help?'开启':'关闭',''))+toggle('球速拖影','trail')+toggle('绝技第三人称镜头','cinema')+toggle('统一默认外观','plain')+btn('keys','键鼠设置 · 自定义招式')+'</div></div>'+primary('back','完成')
    }else if(p==='pause'){
     tag='TIME OUT';h='暂停'
     body=game?.opts.online?primary('resume','继续 · 比赛仍在进行')+btn('retire','退出比赛'):primary('resume','继续比赛')+(film?.available?btn('playback','回看最近几拍　P'):'')+btn('help','操作指南')+btn('options','比赛设置')+btn('reset','重新开始本场')+btn('home','返回主菜单')
    }else if(p==='analysis'){
-    tag='RALLY REVIEW   /   2.4';h='逐分复盘'
+    tag='RALLY REVIEW   /   2.5';h='逐分复盘'
     const rows=game.log.slice().reverse().slice(pageIndex*8,pageIndex*8+8)
     const [advice]=guidance(game)
     body='<p>'+advice+'　右侧体力已计入恢复。</p>'+rows.map(z=>row(
@@ -209,6 +215,7 @@ function back(){
 }
 function home(){
   release()
+  layout(opt.touch,0)
   if(net){net.send('leave');net.close();net=room=null}
   if(location.hash.includes('room='))try{history.replaceState(null,'',location.href.split('#')[0])}catch{};show('connect',false);tryOn=false
   game=null;scene='menu';show('menu',true);show('hud',false);show('replay',false);court.style.display='none'
@@ -425,6 +432,7 @@ function map(m=game,c=ctx){
  dot(p,14,'#fff');dot(a,13,'#ff713e');dot(ball,11,'#172622');dot(ball,8,'#daff36')
 }
 function updateHud(q){
+ const {width:innerWidth,height:innerHeight}=viewport
  const m=game,serve=m.state==='ready',point=m.state==='point',guide=opt.help,pairs=m.opts.mode==='doubles'
  const eta=m.eta
  const can=m.incoming&&!m.flight.net&&!m.decision&&!m.failed&&eta>=-lateWindow
@@ -620,7 +628,10 @@ function input(action){
 }
 function cmd(o){
  audio.ui(o==='back'?'back':'click')
- if(o==='footwork'){
+ if(o==='rotate'){
+    if(opt.touch&&game)fitScreen(viewport.turn?0:viewport.wide?-1:1)
+ }
+ else if(o==='footwork'){
     opt.footwork=({fine:'auto',auto:'manual',manual:'fine'})[opt.footwork]
     save()
     if(pane==='options')modal('options')
@@ -697,7 +708,9 @@ function cmd(o){
    if(document.activeElement?.dataset.op==='expand')document.activeElement.blur()
    toggleFullscreen()
  }else if(['touch','autoRun'].includes(o)){
-   release();opt[o]=!opt[o];touch.mode();view?.resize(opt.quality);save();modal('options')
+   release();opt[o]=!opt[o];touch.mode()
+   if(o==='touch'){layout(opt.touch,0);view?.resize(opt.quality)}
+   save();modal('options')
  }else if(['quality','trail','cinema','helpToggle','twoTap','sticky','feint','plain'].includes(o)){
    if(o==='quality'){
      opt.quality=(opt.quality+1)%3;view?.resize(opt.quality)
@@ -822,9 +835,31 @@ document.addEventListener('fullscreenchange',()=>{
  for(const b of document.querySelectorAll('[data-op=expand]')){
    b.setAttribute('aria-label',title);b.title=title+' U'
  }
- view?.resize(opt.quality)
+ queueResize()
 })
-window.addEventListener('resize',()=>{touch.release();view?.resize(opt.quality)})
+// Browser chrome, fullscreen and orientation can signal the same resize.
+// Fit once, just before painting, and never reset the match clock.
+let resizing=false
+function queueResize(){resizing=true}
+function fitScreen(turn){
+ resizing=false
+ const change=layout(opt.touch,turn)
+ if(!change)return
+ if(change.changed)touch.reorient()
+ if(!view)return
+ view.resize(opt.quality)
+ if(!game||!['play','replay','pause','over'].includes(scene))return
+ if(scene==='replay'){
+   const frame=film.list[Math.floor(film.pos)]
+   if(frame)view.draw(frame,rendered(),0)
+ }else if(freeze||scene!=='play'||game.opts.online&&netFrozen){
+   const q=view.draw(game,rendered(),0)
+   if(scene!=='over')updateHud(q)
+ }
+}
+window.addEventListener('resize',queueResize)
+window.visualViewport?.addEventListener('resize',queueResize)
+window.screen.orientation?.addEventListener?.('change',queueResize)
 window.addEventListener('blur',()=>{if(scene==='replay')endReplay();if(scene==='play'&&!__TEST__){if(game.opts.online){release();game.send('release')}else pause()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene==='play'&&!__TEST__&&!game.opts.online)pause()})
 court.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
@@ -850,15 +885,20 @@ function advance(dt){
  const q=view.draw(m,rendered(),dt,m.state==='ready'&&m.elapsed<dt+.001)
  updateHud(q)
 }
+const pacer=new FramePacer()
 function loop(now){
- const dt=clamp((now-last)/1000,0,.073);last=now
+ const interval=now-last
+ const dt=clamp(interval/1000,0,.073);last=now
+ if(resizing)fitScreen()
+ else if(opt.touch&&scene==='play'&&!freeze&&!pane&&!netFrozen&&!document.hidden)
+   view?.adjust(interval)
  onlineClock(now)
- if(scene==='play'&&!freeze){if(game?.opts.online)networkTick(dt);else advance(dt)}
+ if(scene==='play'&&!freeze){if(game?.opts.online)networkTick(dt);else advance(opt.touch?pacer.step(dt*1000):dt)}
  else if(scene==='replay'&&!freeze)replayTick(dt)
  requestAnimationFrame(loop)
 }
 if(__TEST__)window.qa={get m(){return game},get v(){return view},get scene(){return scene},
- advance,opt,start,audio,events,rec,get pane(){return pane},get net(){return net},get room(){return room},film:()=>film,replayTick,set freeze(v){freeze=v},input}
+ advance,opt,start,audio,events,rec,viewport,touch,get pane(){return pane},get net(){return net},get room(){return room},film:()=>film,replayTick,set freeze(v){freeze=v},input}
 requestAnimationFrame(loop)
 
 
@@ -925,6 +965,7 @@ function networkEvent(p){
  if(p.op==='room'){
    room=p;netStatus=performance.now();netFrozen=p.stage!=='play'
    if(p.stage==='lobby'||p.stage==='countdown'){
+     layout(opt.touch,0)
      audio.mode('menu');banner('');game=null;scene='menu';show('menu',true);show('hud',false);show('replay',false);court.style.display='none'
      if(!['kit','wear','acquire'].includes(pane))modal('lobby')
    }else if(p.stage==='play'){banner('');release();close()}

@@ -1,3 +1,4 @@
+import {viewport,localAxes} from './screen.js'
 import {clamp} from './flight.js'
 import {armed} from './tactics.js'
 import {canIntercept} from './doubles.js'
@@ -46,14 +47,23 @@ export function touchControls(opt,current,canPlay,submit,save,toast){
      auto.classList.remove('override')
    }
  }
+ function reorient(){
+   // Old touch coordinates are invalid in the new layout. A shot already
+   // prepared and the chosen target belong to the rally, not the finger.
+   for(const [el,id] of ids){
+     if(el.hasPointerCapture(id))el.releasePointerCapture(id)
+     stop(el)
+   }
+ }
  function release(){
    queued=null
-   for(const el of ids.keys())stop(el)
+   reorient()
    if(!current()?.aim.spot)shift(pads[0])
  }
  function steer(el,e){
    const r=el.getBoundingClientRect(),m=current()
-   const v=stickVector((e.clientX-r.left-r.width/2)/(.35*r.width),(e.clientY-r.top-r.height/2)/(.35*r.height))
+   const [x,y]=localAxes(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,viewport.turn)
+   const v=stickVector(x/(.35*r.width),y/(.35*r.height))
    shift(el,v.x,v.y)
    if(el===pads[0]){
      m.aim=spot(v,m.opts.mode==='doubles')
@@ -139,12 +149,15 @@ export function touchControls(opt,current,canPlay,submit,save,toast){
    const ready=armed(m.p)
    write(ultimate.lastElementChild,ready?'就绪':m.p.focus===100?'体力低':m.p.focus+'%')
    ultimate.classList.toggle('charged',ready)
-   ultimate.style.setProperty('--power',m.p.focus*3.6+'deg')
+   if(ultimate.dataset.focus!==String(m.p.focus)){
+     ultimate.dataset.focus=m.p.focus
+     ultimate.style.setProperty('--power',m.p.focus*3.6+'deg')
+   }
    pad.classList.toggle('available',!!(open||serving))
    pad.classList.toggle('rest',m.state==='point')
    for(const el of buttons)el.classList.toggle('queued',!!queued&&(el.dataset.hit===queued.action||queued.action==='veil'&&el===ultimate))
    return queued?.action
  }
  mode()
- return {mode,tick,render,release,get queued(){return queued?.action},get manual(){return manual}}
+ return {mode,tick,render,release,reorient,get queued(){return queued?.action},get manual(){return manual}}
 }

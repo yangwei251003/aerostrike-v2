@@ -27,8 +27,9 @@ export function cinematic(scene,marker,print){
    const cut=cutActive(m)&&opt.cinema!==false&&!m.incoming,fx=cut&&opt.fx!==4
    local.visible=shade.visible=cut;sigil.visible=fx
    for(const ring of charge)ring.visible=fx
+   // Build a changed uniform before the rally, not at the first smash.
+   if(reset||cut)player.setKit(artIndex(m.p,opt.plain))
    if(!cut){previous=false;return false}
-   player.setKit(artIndex(m.p,opt.plain))
    player.update({...localPose(m.p,m.ball),t:m.time,dt,reset:reset||!previous})
    previous=true;shade.position.set(m.p.x,.009,m.p.z)
    const {position,look,fov,hero,c,u}=frameShot(m,opt.motion)

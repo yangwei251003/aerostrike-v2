@@ -2,7 +2,7 @@ import * as T from 'three';
 export const C=(s,b=1)=>new T.Color(s).multiplyScalar(b), V=(...a)=>new T.Vector3(...a), tau=Math.PI*2;
 export const clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x));
 export function smooth(a,b,v){v=clamp((v-a)/(b-a));return v*v*(3-2*v)}
-export function builder(){
+export function builder(compact=false){
   const pos=[],uv=[],col=[],tri=[],bi=[],bw=[],joints={},names=[];
   const joint=n=>joints[n]??(joints[n]=names.push(n)-1);
   function point(p,c,b,tex){
@@ -13,6 +13,12 @@ export function builder(){
     pos.push(...p);
   }
   function loft(b,n,rings,fn,invert=false){
+    // Keep joint transforms, seams and anatomy. Reduce only the radial
+    // samples of small accessories and the dense textile surface.
+    if(compact){
+      if(n===92&&rings.length===73)rings=rings.filter((_,j)=>j%2===0)
+      if(n>=16)n=Math.max(12,Math.round(n*.60))
+    }
     const start=pos.length/3;
     rings.forEach((ring,j)=>{
       for(let i=0;i<n;i++){
@@ -27,11 +33,13 @@ export function builder(){
     });
   }
   function ball(b,c,x,y,z,w,h,d,n=10){
+    if(compact)n=Math.max(5,Math.round(n*.7))
     const m=Math.max(5,Math.floor(n*.7));
     loft(b,n,Array.from({length:m+1},(_,i)=>(i/m-.5)*Math.PI),
       (e,a)=>[x+w*Math.cos(e)*Math.sin(a),y+h*Math.sin(e),z+d*Math.cos(e)*Math.cos(a),c]);
   }
   function strand(b,c,path,r=.002,n=7){
+    if(compact)n=Math.max(3,Math.round(n*.7))
     let pts=path.map(p=>V(...p)),norm;
     const rings=pts.map((p,i)=>{
       let d=pts[Math.min(i+1,pts.length-1)].clone().sub(pts[Math.max(i-1,0)]).normalize();

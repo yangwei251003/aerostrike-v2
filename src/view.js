@@ -9,6 +9,7 @@ import wing from './art/wing.png'
 import arena from './arena.png'
 import {mix,clamp} from './flight.js'
 import {rate,localPose} from './tactics.js'
+import {FrameBudget,renderScale,viewport,displayedPose} from './screen.js'
 import {trackBird} from './tracking.js'
 import {cinematic} from './cinematic.js'
 
@@ -104,6 +105,7 @@ function shuttle(scene){
 }
 export async function createView(canvas){
  const [tex,print]=await Promise.all([new T.TextureLoader().loadAsync(arena),fabric()])
+ const compact=document.body.classList.contains('touch')
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(78,1,.016,70)
  scene.background=new T.Color(0x071122)
@@ -124,14 +126,14 @@ export async function createView(canvas){
  const stand=marker(.57,.61,0x86ebff,.84),pad=marker(0,.57,0x59caff,.19)
  const hands=new T.Group()
  scene.add(hands)
- const shadows=venue(scene,tex),rival=createRival(scene,print),arms=createArms(hands,camera),bird=shuttle(scene)
+ const shadows=venue(scene,tex,compact),rival=createRival(scene,print,compact),arms=createArms(hands,camera),bird=shuttle(scene)
  const third=cinematic(scene,marker,print)
  // These two skinned meshes are built only on the first doubles match.
  let pair
  function pairView(){
    const ally=new T.Group(),other=new T.Group()
    ally.rotation.y=PI;scene.add(ally,other)
-   const teammate=createRival(ally,print),second=createRival(other,print)
+   const teammate=createRival(ally,print,compact),second=createRival(other,print,compact)
    const ring=marker(.345,.393,0x45ffea,.92),shadow=marker(0,.46,0x001c26,.31),far=marker(0,.46,0x001c26,.31)
    for(const obj of [shadow,far])obj.scale.set(1.25,.61,1)
    return (m,opt,t,dt,reset,q,prep,cut)=>{
@@ -153,6 +155,7 @@ export async function createView(canvas){
      ally.traverse(obj=>{
        if(!obj.isMesh)return
        const mat=obj.material
+       if(compact)mat.forceSinglePass=true
        if(mat.transparent!==(opacity<1)){mat.transparent=opacity<1;mat.depthWrite=opacity>=1;mat.needsUpdate=true}
        mat.opacity=opacity
      })
@@ -175,19 +178,43 @@ export async function createView(canvas){
     if(!d.side){kick=d.special?Math.max(.55,punch):punch;ring=punch}
     pending={d,punch}
  }
- function resize(mode){
-   const w=innerWidth,h=innerHeight
-   renderer.setPixelRatio(Math.min(document.body.classList.contains('touch')?[1.25,1.65,2][mode]:Infinity,devicePixelRatio*(mode===0?.80:mode===1?1:1.28),Math.sqrt([980000,1900000,3640000][mode]/w/h)))
-   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
-   renderer.shadowMap.enabled=mode!==0
-   ground.visible=mode!==0
+ const budget=new FrameBudget()
+ let mode=-1,touch=false,w=0,h=0,scale=0
+ function fit(){
+   const width=viewport.width||innerWidth,height=viewport.height||innerHeight
+   const factor=renderScale(mode,touch,width,height,devicePixelRatio,budget.scale)
+   if(w===width&&h===height&&scale===factor)return
+   w=width;h=height;scale=factor
+   renderer.setDrawingBufferSize(w,h,factor)
+   camera.aspect=w/h;camera.updateProjectionMatrix()
+ }
+ function resize(value){
+   const mobile=document.body.classList.contains('touch')
+   if(mobile!==touch||mode!==value)budget.reset()
+   else budget.clear()
+   touch=mobile;mode=value;fit()
+   // The contact shadows remain at all levels. Keep the second full
+   // skinned geometry pass for the highest mobile preset.
+   const shadows=mode>=(touch?2:1)
+   renderer.shadowMap.enabled=ground.visible=shadows
+ }
+ function adjust(interval){
+   if(touch&&budget.sample(interval))fit()
  }
  const project=p=>{
    const v=V().copy(p).project(camera)
-   return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1&&v.z>0}
+   return {x:(1+v.x)*w/2,y:(1-v.y)*h/2,visible:v.z<1&&v.z>0}
  }
+ let lastPose=null,lastAttempt=0,exposure=1
  function draw(m,opt,elapsed,reset=false){
-   const wall=Math.min(.06,elapsed),dt=wall/rate(m),t=m.time,b=m.p,a=m.a
+   const wall=Math.min(.06,elapsed),dt=wall/rate(m),t=m.time
+   if(touch&&m.opts?.online&&m.state==='flight'&&!m.special&&!reset){
+     const actors=m.actors.map((b,i)=>displayedPose(lastAttempt===m.attempt?lastPose?.[i]:null,b,dt))
+     lastPose=actors.map(({x,z})=>({x,z}))
+     lastAttempt=m.attempt
+     m=Object.assign(Object.create(m),{actors,p:actors[0],a:actors[1]})
+   }else lastPose=null
+   const b=m.p,a=m.a
    const prep=m.state==='ready'&&!m.feeding,serve=m.state==='serve'
    stadium.rotation.y=(m.ends||0)*PI
    const go=m.state==='flight'
@@ -208,7 +235,12 @@ export async function createView(canvas){
    const x=b.x+.012*sin(travel*.5)*motion,z=b.z-.68*fall
    if(go||serve||prep&&!!m.server){
      const follow=trackBird({yaw,pitch,lean},{x,y:eye,z},q,camera.aspect,fov,reset?1:dt,homeYaw)
-     yaw=follow.yaw;pitch=follow.pitch;lean=follow.lean
+     if(serve&&!m.server&&touch){
+       const k=ease(19)
+       yaw=mix(yaw,follow.yaw,k);pitch=mix(pitch,follow.pitch,k);lean=mix(lean,follow.lean,k)
+     }else{
+       yaw=follow.yaw;pitch=follow.pitch;lean=follow.lean
+     }
    }else{
      lean=mix(lean,0,ease(8))
      yaw=mix(yaw,prep?homeYaw*.38:homeYaw,ease(9))
@@ -261,9 +293,16 @@ export async function createView(canvas){
       pending=null
    }
    burst.draw(wall,camera)
+   // Hide the dead-ball reset between points, never an active exchange.
+   const fade=touch&&motion>0&&m.state==='point'&&m.pointTime&&!m.result?.final
+     ?clamp((m.pointTime-m.elapsed)/.17,.08,1):1
+   exposure=fade<1?fade:Math.min(1,exposure+wall*7)
+   if(!touch||reset&&m.attempt===1&&m.elapsed===0)exposure=1
+   const alpha=exposure<1?String(exposure):''
+   if(canvas.style.opacity!==alpha)canvas.style.opacity=alpha
    renderer.render(scene,camera)
    return project(q)
  }
  const pan=c=>clamp(V().copy(c).sub(camera.position).normalize().dot(V(1,0,0).applyQuaternion(camera.quaternion)),-1,1)
- return {resize,draw,impact,project,renderer,pan,...(__TEST__?{scene,camera}:{})}
+ return {resize,adjust,draw,impact,project,renderer,pan,...(__TEST__?{scene,camera}:{})}
 }

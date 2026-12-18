@@ -16,9 +16,9 @@ const mix=(a,b,w)=>a+(b-a)*w;
 const span=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t));
 const from=o=>V(o.x,o.y,o.z);
 
-function build(scene,kit,print){
+function build(scene,kit,print,compact){
   const suit=Math.floor(kit/48);kit%=48;
-  const ctx=builder(),pal=uniform(ctx,kit%12,suit);
+  const ctx=builder(compact),pal=uniform(ctx,kit%12,suit);
   head(ctx,kit%4);
   for(let s of [-1,1]){limbs(ctx,s);shoe(ctx,s,pal)}
   racket(ctx,{...pal,base:[0x152136,0x117594,0x7e3029,0x69598e][Math.floor(kit/12)]});
@@ -182,8 +182,8 @@ function strikePlan(shoulder,neutral,embedded,aim,t,high,soft,serve,reverse,kind
   return [curves(t,handKeys),curves(t,batKeys).normalize()];
 }
 
-export function createRival(scene,print=null){
-  let kit=0,{mesh,rig}=build(scene,kit),last=null;
+export function createRival(scene,print=null,compact=false){
+  let kit=0,{mesh,rig}=build(scene,kit,print,compact),last=null;
   const left=sculpt(false,new T.MeshStandardMaterial({roughness:.59,vertexColors:true}))
   const seam=V(-.012,-.139,.009),holdQ=Q(0,PI,0).multiply(pinch)
   const edge=padOffset.clone().multiply(V(-1,1,-1)).add(seam.clone().applyQuaternion(holdQ))
@@ -195,7 +195,7 @@ export function createRival(scene,print=null){
     const next=((Math.floor(+index||0)%240)+240)%240;
     if(next===kit)return;
     kit=next;
-    const v=build(scene,kit,print);
+    const v=build(scene,kit,print,compact);
     for(const key of Object.keys(rig)){
       const a=rig[key],b=v.rig[key];b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);
     }
