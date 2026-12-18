@@ -1,14 +1,14 @@
-# 凌空 2.3 · AEROSTRIKE
+# 凌空 2.3.1 · AEROSTRIKE
 
 手动跑位的第一人称羽毛球单打。用高远球压后场，看到对方转身就准备回中。等对手挥拍，判断该上网搓球，还是留在中后场挡杀。
 
-[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/manual-rally/play.html)　[下载单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/manual-rally/index.html)　[动作评分](docs/motion-review.md)　[试玩、平衡和联机验证](docs/verification-23.md)　[开场动画与制作说明](scripts/opening/README.md)
+[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/manual-rally/play.html)　[下载单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/manual-rally/index.html)　[动作评分](docs/motion-review.md)　[试玩、平衡和联机验证](docs/verification-23.md)　[开场动画与制作说明](scripts/sky/README.md)
 
 这一版在 `feature/manual-rally` 分支，主分支和原有 Pages 入口保留 2.1。单机文件可离线运行。联机需要双方使用同版房间服。
 
-![凌空 2.3 游戏首页](docs/menu-23.png)
+![《海风过网》菜单画面](docs/menu-231.jpg)
 
-首页会循环播放一段 16 秒的无字回合。点「对决短片」从头带声音看，点击画面或按 Esc 返回。圆形按钮可以暂停或恢复背景。开始比赛后短片会暂停。
+首页循环播放 18 秒的无字动画《海风过网》。两名选手在海边球馆交锋，一记擦网球改变了局势。点「海风过网」从头带声音看，点击画面或按 Esc 返回。圆形按钮可以暂停或恢复背景。开始比赛后短片会暂停。
 
 **看右上角的小地图跑位**。白点是你，橙点是对手，蓝圈是推荐站位。先往蓝圈移动，等击球提示变绿再打。球速和这分已打的拍数在右下角。比赛设置里能调整小地图大小（70% 到 175%）和不透明度（25% 到 100%），拖动时可以直接看效果。
 
@@ -97,6 +97,8 @@ npm start
 构建会生成可直接打开的 index.html 和供静态托管的 play.html。后者的入口约 1.26 MB，另行请求 src 下的图像、声音、字库和视频。静态预览首次打开可能需要点击 Open the page。离线游玩请单独保存 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
 
 ## 版本与来源
+
+2.3.1 将首页短片更换为新的 1080p 二维动画，配有独立乐谱、球场音效和播放封面。游戏规则及房间协议沿用 2.3.0。
 
 2.3.0 增加动态首页、自定义小地图和极限反手预览，重做鱼跃支撑与起身。调整强攻和反击策略，加入本地移动预测、联机绝技同步和球路恢复。房间协议已升级，双方使用同一版客户端和服务端。详见[动作、平衡和实机记录](docs/verification-23.md)。
 

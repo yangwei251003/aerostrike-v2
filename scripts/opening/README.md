@@ -1,6 +1,6 @@
 # 破局
 
-[无字短片 WebM](../../src/art/singles.webm) · [逐拍脚本](score.json) · [镜头与特效](scene.js) · [场馆](hall.js) · [配乐与音效](mix.py)
+旧版《凌空》2.3.0 片头存档，当前动画见[《海风过网》](../sky/README.md) · [逐拍脚本](score.json) · [镜头与特效](scene.js) · [场馆](hall.js) · [配乐与音效](mix.py)
 
 红方用跳杀逼蓝方挡短，紧接着挑向其反手底线。蓝方转身打高远，救回第二记跳杀。红方换成轻吊，想利用对手倒地的空当。蓝方起身赶到网前，把球搓到红方来不及覆盖的对角。
 
@@ -39,7 +39,7 @@ python scripts/opening/encode.py
 npm run build
 ~~~
 
-渲染预检可以给 render.py 加 --proof，仅在 samples 目录生成抽帧。完整渲染会写入 .cache/opening/frames。编码生成 .cache/opening/opening.mp4（1600 × 900，H.264 和 AAC）、src/art/singles.webm（1280 × 720，VP9 和 Opus）及封面。单独音效是 .cache/opening/impact.wav。仓库保留脚本、游戏内视频和封面。渲染缓存与独立交付文件不打进网页。
+渲染预检可以给 render.py 加 --proof，仅在 samples 目录生成抽帧。完整渲染会写入 .cache/opening/frames。编码生成 .cache/opening/opening.mp4（1600 × 900，H.264 和 AAC）、.cache/opening/singles.webm（1280 × 720，VP9 和 Opus）及封面。单独音效是 .cache/opening/impact.wav。旧版本的编码器只在本地缓存中写文件。渲染缓存与独立交付文件不打进网页。
 
 ## 取材与检查
 
