@@ -24,7 +24,7 @@ export const shots={serve:'发球',clear:'高远',lift:'挑球',drop:'吊球',ne
 const recovery={miss:185,serve:200,net:180,block:260,lift:240,drop:250,clear:300,drive:150,kill:220,smash:320,jump:520,dive:1020}
 export const caps={5:9,11:20,15:21,21:30}
 export const won=(x,y,g=15)=>x>=g&&(x-y>=2||x>=caps[g])
-export const modes={single:'快速对战',standard:'标准比赛',tour:'巡回挑战',drill:'专项训练',zones:'空当争夺',duel:'攻守轮换',predict:'隐藏意图',coop:'双人接力',week:'每周战术题',learn:'新手课堂'}
+export const modes={single:'快速对战',doubles:'双打对决',standard:'标准比赛',tour:'巡回挑战',drill:'专项训练',zones:'空当争夺',duel:'攻守轮换',predict:'隐藏意图',coop:'双人接力',week:'每周战术题',learn:'新手课堂'}
 export const legalKit=k=>!!k&&[k.player,k.main,k.reserve].every(n=>Number.isInteger(n)&&n>=0&&n<4)&&k.main!==k.reserve
 export const finishId=(v,max=4)=>Number.isInteger(v)&&v>=0&&v<=max?v:0
 export const kit=(player=0,main=0,reserve=1,skin=0,suit=0)=>({player,main,reserve,skin:finishId(skin,2),suit:finishId(suit)})
@@ -95,13 +95,13 @@ export function redirect(d,aim,eta,b,enable){
    d.changed=true;d.lane=lane(x);debit(b,'stroke',2)
   }else x=k===0?clamp(x,-edge,edge):k*edge
  }
- d.aim={x,y:aim.y}
+ d.aim={...aim,x}
 }
 export const lane=x=>Math.abs(x)<=.864/aimWidth?0:Math.sign(x)
 export const baseType=k=>({kill:'smash',jump:'smash',block:'net',dive:'net'})[k]||k
 export const maxVel={clear:58,lift:36,drive:43,smash:68,kill:32,jump:74,drop:25,net:10,block:15,dive:16}
-export const side=i=>i?-1:1
-export const edge=f=>outside(f.target)
+export const side=i=>i&1?-1:1
+export const edge=(f,pairs=false)=>outside(f.target,pairs)
 export const seedRng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 export function resetActor(b,x,z){
  return Object.assign(b,{x,z,vx:0,vz:0,jump:0,shot:null,cool:0,rushed:false,gait:0,split:0,fall:0,stepCount:0,heading:null,coast:0,work:load()})
@@ -127,19 +127,34 @@ export function chooseContact(f,b,i,wait=0){
  }
  return best||low||{c:f.at(Math.max(0,f.end-.055)),x:f.target.x,z:s*Math.min(7,Math.abs(f.target.z)+.7)}
 }
+// The blue marker is a stance slightly behind the interception, leaving
+// space for the racket. Running to the ground impact would take us past it.
+// In projected snapshots only the local seat (0) is ever predicted.
+export function fineStep(m,i,b,keys,air=m.air){
+ if(!keys.fine||keys.auto||keys.mx||keys.mz||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||
+    m.state!=='flight'||(i===0?!m.incoming:m.turn!==i)||m.fault||m.failed||m.flight.net||
+    !m.plan||m.plan.ignore||m.frozen||air<.058||air>=m.plan.c.t||b.fall||b.jump||
+    b.shot?.kind==='dive'||b.shot?.kind==='miss')return null
+ const {x,z}=m.plan
+ const d=Math.hypot(x-b.x,z-b.z)
+ if(d>1.1||d<=.035)return null
+ return {x,z,fine:true}
+}
 export function move(b,i,goal,keys,manual,dt){
  const s=side(i)
- const mx=+!!keys.KeyD-+!!keys.KeyA,mz=+!!keys.KeyS-+!!keys.KeyW
+ const mx=keys.mx||(+!!keys.KeyD-+!!keys.KeyA),mz=keys.mz||(+!!keys.KeyS-+!!keys.KeyW)
  const sprint=(mx||mz)&&(keys.ShiftLeft||keys.ShiftRight)&&b.energy>=.1
  const f=tired(b.energy),cap=(sprint?5.6:4.3)*(1-.096*f)
  const dx=goal.x-b.x,dz=goal.z-b.z
  const d=Math.hypot(dx,dz)
- let rate=Math.min(cap,Math.sqrt(2*16*d),d*10)/Math.max(d,.001)
+ // Ease the last few centimetres. Keep manual braking, inertia and costs.
+ const limit=goal.fine?Math.min(.78,(d-.03)*5):cap
+ const rate=Math.min(limit,Math.sqrt(2*16*d),d*10)/Math.max(d,.001)
  let vx=dx*rate,vz=dz*rate
- if(mx||mz||manual){const v=s*cap/Math.max(1,Math.hypot(mx,mz));vx=mx*v;vz=mz*v}
+ if(mx||mz||manual&&!goal.fine){const v=s*cap/Math.max(1,Math.hypot(mx,mz));vx=mx*v;vz=mz*v}
  const lock=b.shot&&(b.shot.kind==='dive'||(b.shot.kind==='jump'&&b.shot.time>=-.145&&b.shot.time<.21)||(b.shot.time>=0&&b.shot.time<.07))
  // A player already at the shuttle plants the racket foot for contact.
- // Approach remains under manual control until within reach. No steering.
+ // A deliberate move away cannot spoil a stroke already planted.
  const plant=manual&&b.shot&&b.shot.time<0&&b.shot.time>=-.24&&
     b.shot.kind!=='dive'&&b.shot.contact&&inReach(b,b.shot.contact,i)&&
     (b.shot.contact.x-b.x)*vx+(b.shot.contact.z+s*.56-b.z)*vz<=0

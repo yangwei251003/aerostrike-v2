@@ -1,7 +1,8 @@
 import {fly,clamp,step} from './flight.js'
-import {players,side,hand,stroke,lateWindow,inReach,contactNow,move,divePose} from './rules.js'
+import {players,side,hand,stroke,lateWindow,inReach,contactNow,fineStep,move,divePose} from './rules.js'
 import {target,slowFactor,cutActive,specialAction,armed} from './tactics.js'
-export const protocol=5
+import {team,canIntercept} from './doubles.js'
+export const protocol=6
 function vec(v,s){
  if(!v)return null
  const p={x:s*v.x,y:v.y,z:s*v.z}
@@ -11,26 +12,25 @@ function vec(v,s){
 }
 const approx=v=>Math.round(v*10)/10
 function ownRecovery(p,i){
- return p.recovered?{recovered:[p.recovered[i],approx(p.recovered[1-i])]}:{}
+ return p.recovered?{recovered:p.recovered.map((_,j)=>j?approx(p.recovered[j^i]):p.recovered[i])}:{}
 }
 export function perspective(m,i,full=false){
- const s=side(i),pair=a=>[a[i],a[1-i]]
- const actors=pair(m.actors).map(b=>({...b,...vec(b,s),shot:b.shot?{...b.shot,contact:vec(b.shot.contact,s)}:null}))
+ const s=side(i),t=team(i),pair=a=>[a[t],a[1-t]],seats=a=>a.map((_,j)=>a[j^i])
+ const actors=seats(m.actors).map(b=>({...b,...vec(b,s),shot:b.shot?{...b.shot,contact:vec(b.shot.contact,s)}:null}))
  const {state,round,elapsed,frame,attempt,time,air,rally,side:parity,ends,need,failed}=m
  const {guess,answer,left,stars,tiles,transfers,chain,change,attacks,last}=m.fmt
  const own=m.state==='serve'?m.server===i:m.turn===i,coop=m.opts.mode==='coop'
  for(const a of actors){delete a.coast;delete a.heading}
- delete actors[1].work
- actors[1].energy=approx(actors[1].energy)
+ for(const b of actors.slice(1)){delete b.work;b.energy=approx(b.energy)}
  const response={
-   time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
+   time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^t,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,receiver:m.doubles?m.receiver^i:undefined,
    cue:m.cue,slow:m.slow,special:m.special,defense:m.defense,fault:m.fault,lastKind:m.lastKind,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
    opts:{mode:m.opts.mode,assist:false,online:true,goal:m.opts.goal,level:0},
    ball:vec(m.ball,s),actors,score:coop?m.score.slice():pair(m.score),games:pair(m.games),history:m.history.map(pair),stats:m.totals[i],
-   pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
+   pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:seats(m.confirm),
    fmt:{left:pair(left),stars:pair(stars),tiles:tiles.map(v=>v<0?v:v^i),guess:m.server!==i?guess:0,transfers:pair(transfers),chain,change,attacks,last},
-   plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z}:null,
-   result:m.result?{...m.result,...ownRecovery(m.result,i),pointWinner:coop?m.result.pointWinner:m.result.pointWinner^i,w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
+   plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z,ignore:m.plan.ignore}:null,
+   result:m.result?{...m.result,...ownRecovery(m.result,i),pointWinner:coop?m.result.pointWinner:m.result.pointWinner^t,w:coop?m.result.w:m.result.w^t,win:coop?m.result.win:m.result.w===t}:null,
    decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:own?m.window:.4
  }
  if(m.state==='over')response.log=review(m,i)
@@ -44,15 +44,15 @@ export function perspective(m,i,full=false){
  return response
 }
 export function review(m,i){
- const pair=a=>[a[i],a[1-i]]
- return m.log.map(x=>({set:x.set,round:x.round,w:x.w^i,reason:i?x.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜'):x.reason,score:pair(x.score),rackets:pair(x.rackets),energy:[x.energy[i],approx(x.energy[1-i])],work:x.work?[x.work[i]]:null,late:!i&&x.late}))
+ const t=team(i),pair=a=>[a[t],a[1-t]]
+ return m.log.map(x=>({set:x.set,round:x.round,w:x.w^t,reason:t?x.reason.replace(/你猜|对手猜/,t=>t==='你猜'?'对手猜':'你猜'):x.reason,score:pair(x.score),rackets:x.rackets.map((_,j)=>x.rackets[j^i]),energy:x.energy.map((_,j)=>j?approx(x.energy[j^i]):x.energy[i]),work:x.work?[x.work[i]]:null,late:!i&&x.late}))
 }
 export function eventFor([name,p],i,coop=false){
  const s=side(i)
  if(name==='hit')return [name,{...p,side:p.side^i,c:vec(p.c,s),fatigue:p.side!==i&&p.fatigue!=null?approx(p.fatigue):p.fatigue}]
  if(name==='ready')return [name,p^i]
  if(coop&&name==='point')return [name,{...p,...ownRecovery(p,i)}]
- if(name==='point'||name==='over')return [name,{...p,...ownRecovery(p,i),pointWinner:p.pointWinner^i,w:p.w^i,win:p.w===i}]
+ if(name==='point'||name==='over')return [name,{...p,...ownRecovery(p,i),pointWinner:p.pointWinner^team(i),w:p.w^team(i),win:p.w===team(i)}]
  if(name==='land'||name==='net')return [name,vec(p,s)]
  if(name==='step')return [name,{...p,i:p.i^i,b:{x:p.b.x*s}}]
  if(name==='pass')return [name,{...p,i:p.i^i,x:p.x*s}]
@@ -113,7 +113,7 @@ export class Remote {
    ;[this.p,this.a]=this.actors;this.ai=players[this.a.player];this.age=0
    if(lead&&!data.frozen)this.project(lead)
    if(data.state==='flight'&&data.heldKeys&&this.pendingMoves.length&&
-     !this.slow&&!this.defense&&!this.cue&&!this.decision&&!this.predicted&&!data.frozen){
+     !this.keys.auto&&!this.slow&&!this.defense&&!this.cue&&!this.decision&&!this.predicted&&!data.frozen){
      // Reapply unacknowledged input edges on the authoritative pose. Using
      // the latest direction for the whole RTT would overshoot a reversal.
      const shadow={...data.actors[0],work:null,shot:data.actors[0].shot?{...data.actors[0].shot}:null}
@@ -123,7 +123,8 @@ export class Remote {
        while(elapsed<end-1e-7){
          const delta=Math.min(step,end-elapsed)
          if(shadow.shot)shadow.shot.time+=delta
-         move(shadow,0,shadow,keys,true,delta)
+         const target=fineStep(this,0,shadow,keys,data.air+elapsed)
+         move(shadow,0,target||shadow,keys,true,delta)
          elapsed+=delta
        }
      }
@@ -136,7 +137,7 @@ export class Remote {
      Object.assign(this.p,{x,z,vx,vz})
    }
    if(continuing&&!cutActive(this)&&!this.cue){
-     for(let j=0;j<2;j++){
+     for(let j=0;j<this.actors.length;j++){
        const b=this.actors[j],a=old[j],distance=Math.hypot(a.x-b.x,a.z-b.z)
        if(distance>.46||b.shot&&Math.abs(b.shot.time)<.055)continue
        // Correct small prediction errors over several displays, never across
@@ -181,7 +182,7 @@ export class Remote {
    if(this.state!=='flight'||!this.flight)return
    this.air=Math.min(this.flight.end,this.air+dt)
    this.ball=this.flight.at(this.air)
-   for(const b of this.actors){
+   for(const [index,b] of this.actors.entries()){
      const a=b.shot
      if(a&&!(b===this.p&&this.predicted)){
        const waiting=a.time<0&&!a.missed&&a.kind!=='miss'
@@ -189,25 +190,29 @@ export class Remote {
        if(a.kind==='dive')b.fall=divePose(a.time).fall
        if(a.kind==='jump')b.jump=.38*clamp(1-((a.time-.015)/.195)**2)
      }
-     if(b===this.p&&!cutActive(this)){
+     if(b===this.p&&!cutActive(this)&&!this.keys.auto){
        // Run the same acceleration, key-up brake and boundaries. Never debit
        // energy or award stats for predicted steps. No input moves the opponent.
        const shadow={...b,work:null}
-       for(let left=dt;left>1e-7;left-=step)move(shadow,0,shadow,this.keys,true,Math.min(step,left))
+       for(let left=dt;left>1e-7;left-=step){
+         const target=fineStep(this,0,shadow,this.keys,this.air-left)
+         move(shadow,0,target||shadow,this.keys,true,Math.min(step,left))
+       }
        b.x=shadow.x;b.z=shadow.z;b.vx=shadow.vx;b.vz=shadow.vz
      }else{
        b.x=clamp(b.x+b.vx*dt,-3.19,3.19)
-       const s=b===this.p?1:-1
+       const s=side(index)
        b.z=s*clamp((b.z+b.vz*dt)*s,.58,7.42)
      }
    }
  }
- get incoming(){return this.state==='flight'&&this.hitter===1&&!this.fault}
+ get incoming(){return this.state==='flight'&&(this.receiver??1-this.hitter)===0&&!this.fault}
  get eta(){return this.plan?this.plan.c.t-this.air:10}
  aimFor(action,serve){return target(this.decision?.special||action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
  press(action){
    if(this.predicted||this.decision)return
    const serve=this.state==='ready'&&!this.server&&!this.lockout
+   if(!this.incoming&&canIntercept(this,0)){this.send('hit',{action,aim:this.aim});return}
    if(!serve&&(!this.incoming||this.failed||this.p.cool>0))return
    if(serve&&!['long','touch','attack'].includes(action))return
    const c=serve?{x:this.p.x+.08,y:1.1,z:this.p.z-.73}:action==='dive'?this.plan.c:contactNow(this)

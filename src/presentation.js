@@ -79,8 +79,8 @@ export function breakdown(z){
 
 export function pointReason(reason,w){
  const side=w===0?'对手':'我方'
- if(!/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球超时)(　|$)/.test(reason))return reason
- return reason.replace(/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球超时)/,s=>{
+ if(!/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球过长|发球超时)(　|$)/.test(reason))return reason
+ return reason.replace(/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球过长|发球超时)/,s=>{
    if(s==='界内落地')return (w===0?'我方':'对手')+'击球落在界内'
    return side+s
  })

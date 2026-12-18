@@ -13,6 +13,7 @@ export class Replay {
     const s={time,ball,flight,server,hitter,air,elapsed,state,power,incoming,charge,eta,
      opts:m.opts,special:m.special,cue:m.cue,slow:m.slow,defense:m.defense,fault:m.fault,lastKind:m.lastKind,ends:m.ends,feeding:m.feeding,aim:m.aim,plan:m.plan?{...m.plan}:null,decision:m.decision,
      p:actor(m.p),a:actor(m.a),events:this.events}
+    if(m.actors?.length===4)s.actors=[s.p,s.a,actor(m.actors[2]),actor(m.actors[3])]
     this.events=[]
     this.frames[this.index%limit]=s;this.index++
     if(state==='point'&&elapsed>=.30&&!this.savedThisRound){this.saved=this.clip();this.savedThisRound=true}

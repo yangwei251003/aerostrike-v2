@@ -8,7 +8,8 @@ import {makeImpact,makeWake} from './impact.js'
 import wing from './art/wing.png'
 import arena from './arena.png'
 import {mix,clamp} from './flight.js'
-import {rate} from './tactics.js'
+import {rate,localPose} from './tactics.js'
+import {trackBird} from './tracking.js'
 import {cinematic} from './cinematic.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -76,12 +77,12 @@ function shuttle(scene){
     paint(id)
     const d=cam.position.distanceTo(q)
     obj.visible=d>.114
-    obj.scale.setScalar(1+clamp((d-1)/7)*.88)
+    obj.scale.setScalar(1+clamp((d-1)/7)*(m.state==='flight'?1.65:.88))
     const flying=m.state==='flight'
     const v=V(q.vx,q.vy,q.vz)
     const presenting=(m.state==='ready'&&!m.feeding)||m.state==='serve'
     const dest=flying?v.clone().negate().normalize():m.state==='point'?V(.3,.05,1).normalize():V(.15,1,.31).normalize()
-    if(presenting)dest.copy(restAxis).multiply(V(m.server?-1:1,1,m.server?-1:1))
+    if(presenting)dest.copy(restAxis).multiply(V(m.server&1?-1:1,1,m.server&1?-1:1))
     if(presenting||flying&&m.air<.063)axis.copy(dest)
     axis.lerp(dest,1-Math.exp(-dt*40)).normalize()
     obj.quaternion.setFromUnitVectors(up,axis)
@@ -125,6 +126,38 @@ export async function createView(canvas){
  scene.add(hands)
  const shadows=venue(scene,tex),rival=createRival(scene,print),arms=createArms(hands,camera),bird=shuttle(scene)
  const third=cinematic(scene,marker,print)
+ // These two skinned meshes are built only on the first doubles match.
+ let pair
+ function pairView(){
+   const ally=new T.Group(),other=new T.Group()
+   ally.rotation.y=PI;scene.add(ally,other)
+   const teammate=createRival(ally,print),second=createRival(other,print)
+   const ring=marker(.345,.393,0x45ffea,.92),shadow=marker(0,.46,0x001c26,.31),far=marker(0,.46,0x001c26,.31)
+   for(const obj of [shadow,far])obj.scale.set(1.25,.61,1)
+   return (m,opt,t,dt,reset,q,prep,cut)=>{
+     const active=m.actors?.length===4
+     ally.visible=other.visible=shadow.visible=far.visible=active;ring.visible=active&&!cut
+     if(!active)return
+     const [, ,mate,op]=m.actors
+     teammate.setKit(artIndex(mate,opt.plain));second.setKit(artIndex(op,opt.plain))
+     teammate.update({...localPose(mate,q),dt,t,reset,ready:prep&&m.server===2})
+     second.update({...op,dt,t,reset,ready:prep&&m.server===3,ball:q,contact:op.shot?.contact})
+     shadow.position.set(mate.x,.008,mate.z);far.position.set(op.x,.008,op.z)
+     ring.position.set(mate.x,.019,mate.z)
+     // Fade the near player's body when it is between the camera and the shuttle.
+     const dx=mate.x-camera.position.x,dz=mate.z-camera.position.z
+     const bx=q.x-camera.position.x,bz=q.z-camera.position.z
+     const along=clamp((dx*bx+dz*bz)/Math.max(.001,bx*bx+bz*bz))
+     const gap=hypot(dx-bx*along,dz-bz*along)
+     const opacity=cut||prep&&m.server===2?1:Math.min(clamp((hypot(dx,dz)-.43)/.67),.23+.77*clamp((gap-.19)/.61))
+     ally.traverse(obj=>{
+       if(!obj.isMesh)return
+       const mat=obj.material
+       if(mat.transparent!==(opacity<1)){mat.transparent=opacity<1;mat.depthWrite=opacity>=1;mat.needsUpdate=true}
+       mat.opacity=opacity
+     })
+   }
+ }
  const zone=new T.Mesh(new T.PlaneGeometry(2.59,4.74),new T.MeshBasicMaterial({color:0x98ffaf,transparent:true,opacity:.17,depthWrite:false}))
  zone.rotation.x=-PI/2;scene.add(zone)
  const mark=marker(.071,.096,0xffda64,1),centre=marker(0,.024,0xffffff,1)
@@ -144,7 +177,7 @@ export async function createView(canvas){
  }
  function resize(mode){
    const w=innerWidth,h=innerHeight
-   renderer.setPixelRatio(Math.min(devicePixelRatio*(mode===0?.80:mode===1?1:1.28),Math.sqrt([980000,1900000,3640000][mode]/w/h)))
+   renderer.setPixelRatio(Math.min(document.body.classList.contains('touch')?[1.25,1.65,2][mode]:Infinity,devicePixelRatio*(mode===0?.80:mode===1?1:1.28),Math.sqrt([980000,1900000,3640000][mode]/w/h)))
    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
    renderer.shadowMap.enabled=mode!==0
    ground.visible=mode!==0
@@ -169,28 +202,19 @@ export async function createView(canvas){
    duck=mix(duck,crouch,ease(13))
    const fall=(b.fall||0)
    const eye=1.671+b.jump*(.3+motion*.18)+bob+.008*sin(t*2.26)-duck*(1-fall)-fall*.89-(b.split||0)*.21*motion
-   // Lean back a little for an overhead. Preserve a view of the tape until
-   // the shuttle is almost directly above the eye. This never moves the feet.
-   const overhead=go&&m.incoming&&m.plan.c.y>1.8
-   lean=mix(lean,overhead?.31:0,ease(8))
-   camera.position.set(b.x+.012*sin(travel*.5)*motion,eye,b.z+lean-.68*fall)
-   const q=prep||serve?presentedBall(m.server?a:b,t,m.server,prep?0:m.elapsed):m.ball
-   let dx=q.x-b.x,z=b.z+lean-q.z,dy=q.y-eye
-   const d=hypot(dx,z)
-   const homeYaw=atan2(b.x-a.x,b.z-a.z)
-   const follow=go?1:m.state==='point'?.18:0
-   const focal=clamp((z+.12)/.44)
-   const targetYaw=mix(homeYaw,clamp(-atan2(dx,Math.max(.68,z)),-1.05,1.05),follow*focal*.91)
-   const elevation=atan2(dy,Math.max(.38,d))
-   const margin=opt.fov*PI/360
-   const track=dy>0?m.incoming?.53:.38:.54
-   let look=go?mix(-.157,elevation,track*focal):(prep||serve)?(m.server?-.14:-.19):-.176
-   if(overhead&&z>0){
-     const need=elevation-margin*.835
-     look=Math.max(look,need*(.67+.33*clamp((.43-m.eta)/.24)))
+   const doubles=m.actors?.length===4
+   const q=prep||serve?presentedBall(doubles?m.actors[m.server]:m.server?a:b,t,m.server&1,prep?0:m.elapsed):m.ball
+   const homeYaw=doubles?atan2(b.x,b.z+3.3):atan2(b.x-a.x,b.z-a.z)
+   const x=b.x+.012*sin(travel*.5)*motion,z=b.z-.68*fall
+   if(go||serve||prep&&!!m.server){
+     const follow=trackBird({yaw,pitch,lean},{x,y:eye,z},q,camera.aspect,fov,reset?1:dt,homeYaw)
+     yaw=follow.yaw;pitch=follow.pitch;lean=follow.lean
+   }else{
+     lean=mix(lean,0,ease(8))
+     yaw=mix(yaw,prep?homeYaw*.38:homeYaw,ease(9))
+     pitch=mix(pitch,prep?-.23:-.176,ease(9))
    }
-   pitch=mix(pitch,clamp(look,-.69,overhead?Math.max(.48,1.245-margin):.42),ease(13.1))
-   yaw=mix(yaw,targetYaw,ease(11.9))
+   camera.position.set(x,eye,z+lean)
    kick*=Math.exp(-dt*14);ring*=Math.exp(-dt*23)
    roll=mix(roll,-b.vx*.0047*motion,ease(9))
    camera.rotation.set(pitch+(kick*.048+ring*.012)*motion,yaw,roll+kick*.013*motion+fall*.076*motion,'YXZ')
@@ -199,7 +223,9 @@ export async function createView(canvas){
    const cut=third(m,opt,camera,dt,reset)
    hands.visible=!cut
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
-   rival.update({...a,dt,t,reset,ready:prep&&!!m.server,ball:q,contact:a.shot?.contact})
+   rival.update({...a,dt,t,reset,ready:prep&&m.server===1,ball:q,contact:a.shot?.contact})
+   if(doubles&&!pair)pair=pairView()
+   if(pair)pair(m,opt,t,dt,reset,q,prep,cut)
    const power=m.decision?clamp(.63+m.power*.37):m.charge||0
    const shot=b.shot&&go&&m.hitter===0&&m.air===0?{...b.shot,time:0}:b.shot
    if(!cut)arms.update({...b,skin:finish(b.skin,opt.plain),suit:opt.plain?0:b.suit,shot,lean,reset:reset||previousCut,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
@@ -209,7 +235,10 @@ export async function createView(canvas){
    sight.material.color.setHex(m.aimFault?0xff5c51:0xe4ff53)
    soft.material.color.setHex((m.shortAim?m.aimFault:m.shortFault)?0xff5c51:0x5bf4ff)
    zone.visible=!!m.serviceSide
-   if(zone.visible)zone.position.set(m.serviceSide*1.295,.011,-4.33)
+   if(zone.visible){
+     zone.scale.set(doubles?3.05/2.59:1,doubles?4/4.74:1,1)
+     zone.position.set(m.serviceSide*(doubles?1.525:1.295),.011,doubles?-3.96:-4.33)
+   }
    mark.visible=centre.visible=!!(m.state==='point'&&m.flight&&!m.flight.net)
    if(mark.visible){
      const spot=m.flight.target

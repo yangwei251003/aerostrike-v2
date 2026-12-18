@@ -17,6 +17,6 @@ if not exist node_modules\ws\package.json (
     exit /b 1
   )
 )
-echo 请双方用桌面浏览器打开相同的 LAN 地址，进入好友对战。按 Ctrl+C 停止服务。
+echo 请在同一网络下，用电脑或手机打开相同的 LAN 地址，进入好友对战。按 Ctrl+C 停止服务。
 node server.mjs --open
 if errorlevel 1 pause

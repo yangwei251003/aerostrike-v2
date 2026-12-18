@@ -1,8 +1,11 @@
+import {responseRate} from './tracking.js'
+import {canIntercept,team} from './doubles.js'
+import {detectTouch,touchControls} from './mobile.js'
 import {connect,defaultServer} from './online.js'
 import {Remote} from './sync.js'
 import {weekly,challenge,guidance,bestOf} from './formats.js'
 import {actionFor,codeFor,combo,controlsHelp,label,lessonKeys,movementHelp,rebind,restoreBindings,slots} from './controls.js'
-import {contactNow,inReach,lateWindow,stroke} from './rules.js'
+import {contactNow,fineStep,inReach,lateWindow,stroke} from './rules.js'
 import {armed,axis,fault,margin,signatures,specialAction,cutActive,rate} from './tactics.js'
 import {extra,names,validSkin,acquire,safe} from './interface.js'
 import {Match,target,players,shots,rackets,kit,caps,modes} from './game.js'
@@ -30,9 +33,17 @@ document.fonts.add(face);face.load()
 const dataKey='aerostrike-v2-manual'
 let old={}
 try{old=JSON.parse(localStorage.getItem(dataKey)||localStorage.getItem('aerostrike-v2'))||{}}catch{}
-const opt={level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
-  cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:1,fov:78,sens:1,...old.opt}
+const opt={touch:detectTouch(),autoRun:true,footwork:'fine',beginnerTime:true,level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
+  cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:detectTouch()?0:1,fov:78,sens:1,...old.opt}
 delete opt.assist
+const movementModes={fine:'松键微调',auto:'自动跑位',manual:'纯手动'}
+if(!Object.hasOwn(movementModes,opt.footwork))opt.footwork='fine'
+function movementKeys(m){
+ if(opt.touch)return touch.tick(m)
+ m.keys.auto=opt.footwork==='auto'
+ m.keys.fine=opt.footwork==='fine'
+}
+if(new URLSearchParams(location.search).has('touch'))opt.touch=new URLSearchParams(location.search).get('touch')!=='0'
 if(!opt.manualVersion)opt.fov=Math.max(78,opt.fov)
 opt.fov=Number.isFinite(opt.fov)?clamp(opt.fov,60,92):78
 for(const [k,lo,hi,defaultValue] of [['mapScale',.7,1.75,1.15],['mapOpacity',.25,1,.94]]){
@@ -68,7 +79,7 @@ sync()
 opening(el('menu'),opt,audio,save)
 let game=null,view=null,pane='',scene='menu',stage=0,prev='',last=performance.now(),debt=0,slow=0,transit=false
 let pageIndex=0
-let hideTime=0,flash=0,pressed='',heldSince=0,source=''
+let hideTime=0,flash=0,pressed='',heldSince=0,source='',earlyTap=null
 let net,room,seat=0,serverError='',netStatus=0,controlsAt=0,preview=0,week=weekly(),bind='',tryOn=false
 const invited=new URLSearchParams(location.hash.slice(1))
 let code=invited.get('room')||'',endpoint=invited.get('server')||defaultServer
@@ -81,6 +92,7 @@ addEventListener('hashchange',()=>{
 })
 const myKit=()=>kit(opt.player,opt.main,opt.reserve,tryOn?draft.skin:validSkin(opt.skin,rec)?opt.skin:0,tryOn?draft.suit:opt.suit)
 let freeze=false,film,restore
+const touch=touchControls(opt,()=>game,()=>scene==='play'&&!pane&&(!game?.opts.online||!netFrozen),submit,save,toast)
 
 const icon=s=>'<svg><use href="#'+s+'"/></svg>'
 const btn=(op,label,style='soft')=>'<button class="'+style+'" data-op="'+op+'">'+label+'</button>'
@@ -111,21 +123,21 @@ function modal(p){
     body=[5,11,15,21].map(v=>choose('goal'+v,v+' 分制','净胜两分 · '+caps[v]+' 分封顶',v===opt.goal)).join('')
    }else if(p==='help'){
     tag='CONTROLS';h='打好第一拍'
-    body=controlsHelp(opt,row,primary)
+    body=opt.touch?'<p>左上摇杆选落点，向上打深、向下打网前，松手保留位置。开球时只在对角亮区内选点。</p><p>左下摇杆控制脚步，推到底冲刺。自动跑位时推杆接管，松手继续跟球。右上俯视图中，白点是你，青点是搭档，橙点是对手。</p><p>来球后点高远、吊球或进攻，提前点会预备这一拍。大招满能量后点按释放，瞄向网前可轻放。</p>'+primary('back','返回'):controlsHelp(opt,row,primary)
    }else if(p==='tour'){
     tag='OPEN SERIES';h='巡回挑战'
     body='<p>依次击败四位对手，拿下巡回赛奖杯。每场 15 分三局两胜，落败后可以重试当前场。</p>'+
       players.map((v,i)=>row('0'+(i+1)+'　'+v.name,'<small>'+names[Math.min(i,2)]+'　/　'+v.style+'</small>')).join('')+primary('t0','挑战林澈')
    }else if(p==='drill'){
     tag='TRAINING';h='专项训练'
-    body=primary('learn','新手课堂 · 手动跑位')+btn('week','每周战术题')+'<p>无局分限制，自动补球。按提示移动，靠近蓝圈后出拍。陪练尽量按选定线路回球，遇到死球或低球会调整。</p>'+
+    body=primary('learn',opt.touch?'新手课堂 · 跑位与回球':'新手课堂 · 手动跑位')+btn('week','每周战术题')+'<p>无局分限制，自动补球。按提示移动，靠近蓝圈后出拍。陪练尽量按选定线路回球，遇到死球或低球会调整。</p>'+
     choose('d0','01　高远与扣杀','后场高球')+choose('d1','02　网前手感','前场短球')+choose('d2','03　接杀防守','先挑球，再接杀')
    }else if(p==='stats'){
     tag='PERSONAL BEST';h='我的战绩'
-    body=grid([[rec.games,'标准赛完赛'],[rec.quick,'快速对战'],[rec.online,'好友赛完赛'],[rec.wins,'标准赛胜场'],[rec.onlineWins||0,'好友赛胜场'],[rec.tours,'巡回赛冠军'],[rec.speed,'最高球速 km/h'],[rec.best,'最长回合 · 拍'],[rec.perfect,'精准击球']])+(rec.recent||[]).slice(0,4).map(x=>row(x.void?'无结果':x.win?'胜':'负',x.score.join(' – ')+'　'+safe(x.reason))).join('')+'<p>战绩保存在当前浏览器。专项训练不计入比赛记录。</p>'+primary('back','返回')
+    body=grid([[rec.games,'标准赛完赛'],[rec.quick,'快速与双打'],[rec.online,'好友赛完赛'],[rec.wins,'标准赛胜场'],[rec.onlineWins||0,'好友赛胜场'],[rec.tours,'巡回赛冠军'],[rec.speed,'最高球速 km/h'],[rec.best,'最长回合 · 拍'],[rec.perfect,'精准击球']])+(rec.recent||[]).slice(0,4).map(x=>row(x.void?'无结果':x.win?'胜':'负',x.score.join(' – ')+'　'+safe(x.reason))).join('')+'<p>战绩保存在当前浏览器。专项训练不计入比赛记录。</p>'+primary('back','返回')
    }else if(p==='options'){
     tag='SETTINGS';h='比赛设置'
-    body='<div class="mapSetup"><div><h3>右上角小地图</h3>'+
+    body=toggle('触屏操作 · 双摇杆','touch')+(opt.touch?toggle('自动跑位 · 推杆接管','autoRun'):row('电脑跑位 · WASD 优先',btn('footwork',movementModes[opt.footwork]+' ↻','')))+toggle('入门单机 · 延长接球时间','beginnerTime')+'<div class="mapSetup"><div><h3>右上角小地图</h3>'+
       range('地图大小','mapScale',70,175)+range('不透明度','mapOpacity',25,100)+
       '</div><div class="mapPreview"><canvas id="mapSample" width="256" height="422" aria-label="小地图预览"></canvas></div></div>'+
       '<div class="settings"><div><h3>音量与镜头</h3>'+
@@ -137,7 +149,7 @@ function modal(p){
     tag='TIME OUT';h='暂停'
     body=game?.opts.online?primary('resume','继续 · 比赛仍在进行')+btn('retire','退出比赛'):primary('resume','继续比赛')+(film?.available?btn('playback','回看最近几拍　P'):'')+btn('help','操作指南')+btn('options','比赛设置')+btn('reset','重新开始本场')+btn('home','返回主菜单')
    }else if(p==='analysis'){
-    tag='RALLY REVIEW   /   2.3';h='逐分复盘'
+    tag='RALLY REVIEW   /   2.4';h='逐分复盘'
     const rows=game.log.slice().reverse().slice(pageIndex*8,pageIndex*8+8)
     const [advice]=guidance(game)
     body='<p>'+advice+'　右侧体力已计入恢复。</p>'+rows.map(z=>row(
@@ -148,22 +160,22 @@ function modal(p){
    }else if(p==='summary'){
     const win=game.result.win,tour=game.opts.mode==='tour',s=game.stats,online=game.opts.online
     tag=tour?'OPEN SERIES   /   0'+(stage+1):'FULL TIME'
-    const coop=game.opts.mode==='coop'
+    const coop=game.opts.mode==='coop',pairs=game.opts.mode==='doubles'
     h=game.result.void?'无结果':coop?win?'配合成功':'配合失败':win?(tour&&stage===3?'巡回赛冠军':'赢下比赛'):'惜败'
     const [advice]=guidance(game)
-    body='<div class="final">'+(coop?'成功':'你')+'<b>'+game.score[0]+'</b><b>:</b><b>'+game.score[1]+'</b>'+(coop?'未达成':game.ai.name)+'</div>'+
+    body='<div class="final">'+(coop?'成功':pairs?'我方':'你')+'<b>'+game.score[0]+'</b><b>:</b><b>'+game.score[1]+'</b>'+(coop?'未达成':pairs?'对方':game.ai.name)+'</div>'+
      (game.history.length?row('各局比分',game.history.map(z=>z.join('–')).join('　')):'')+
      (game.opts.mode==='predict'?row('预测星数',game.fmt.stars.join('　:　')):'')+
      grid([[s.best,'最长相持'],[s.speed,'最高 km/h'],[s.smash,'杀球'],[s.hits,'回球'],[Math.round(s.perfect/Math.max(1,s.hits)*100)+'%','精准率'],[s.errors,'失误']])+
      afterAction(game)+'<p>最后一分　'+safe(pointReason(game.result.reason,game.result.pointWinner??game.result.w))+
      '<br>'+(game.log.some(x=>x.w===1)?'最近失分建议':'练习建议')+'　'+advice+'</p>'+
-     (online?(room?primary('again',room.again[seat]?'等待对方同意…':room.again[1-seat]?'同意再战':'邀请再战')+(room.again.some(Boolean)?btn('decline','取消再战'):''):btn('online','重新连接')):
+     (online?(room?primary('again',room.again[seat]?'等待其他选手…':room.again.some(Boolean)?'同意再战':'邀请再战')+(room.again.some(Boolean)?btn('decline','取消再战'):''):btn('online','重新连接')):
       tour&&win&&stage<3?primary('advance','下一站 · '+players[stage+1].name):tour&&win?primary('t0','再战巡回赛'):primary('reset','再来一场'))+
      (game.log.length&&game.opts.mode!=='coop'?btn('analysis','逐分复盘'):'')+(film?.available?btn('playback','慢放最近几拍'):'')+(!online?btn('retryLesson','练这一拍')+btn('reselect','换人再战'):'')+btn('home','返回主菜单')
    }else{
-    tag='GRAPHICS';h='无法进入球场';body='<p>请使用支持 WebGL 2 的桌面浏览器，并开启硬件加速。</p>'+btn('home','返回')
+    tag='GRAPHICS';h='无法进入球场';body='<p>请使用支持 WebGL 2 的浏览器，并开启硬件加速。</p>'+btn('home','返回')
    }
-   const art=['drill','week','learn','tour','more','online','lobby','help','stats','level','goal','trainingEnd'].includes(p)
+   const art=['drill','week','learn','tour','more','online','lobby','help','doubles','stats','level','goal','trainingEnd'].includes(p)
    section.innerHTML=(p==='summary'?'':closeButton)+'<div class="heading'+(art?' still':'')+'"><div class="tag">'+tag+'</div><h2 id="dialogTitle">'+h+'</h2></div>'+body
    if(p==='options')updateMapSettings()
    if(art){const img=new Image();img.src=still;img.alt="";section.querySelector(".heading").prepend(img)}
@@ -196,12 +208,14 @@ function back(){
   close()
 }
 function home(){
+  release()
   if(net){net.send('leave');net.close();net=room=null}
   if(location.hash.includes('room='))try{history.replaceState(null,'',location.href.split('#')[0])}catch{};show('connect',false);tryOn=false
   game=null;scene='menu';show('menu',true);show('hud',false);show('replay',false);court.style.display='none'
   close();audio.mode('menu');sync()
 }
 function release(){
+ touch.release();earlyTap=null
  pressed='';source='';if(game)game.charge=0
  if(game){game.keys={};if(!game.opts.online)game.requests=[]}
 }
@@ -237,7 +251,7 @@ function finish(d){
       if(!d.void){rec.online++;rec.onlineWins=(rec.onlineWins||0)+(+d.win)}else{save();modal('summary');return}
     }else{modal('summary');return}
   }else if(!d.void){
-   if(m==='single')rec.quick++
+   if(m==='single'||m==='doubles')rec.quick++
 
    else if(game.need===2){rec.games++;rec.wins+=+d.win}
   }
@@ -257,7 +271,7 @@ async function start(mode='single',level=opt.level,feed=0){
     view.resize(opt.quality);slow=0
     film=new Replay()
     const opponent=mode==='tour'?stage:opt.rival
-    game=new Match({level:Math.min(level,2),goal:opt.goal,mode,feed,week,feint:opt.feint,kits:[myKit(),kit(opponent,opponent,opponent?0:1)]},events)
+    game=new Match({level:Math.min(level,2),goal:opt.goal,mode,feed,week,partner:opt.partner,feint:opt.feint,kits:[myKit(),kit(opponent,opponent,opponent?0:1)]},events)
     release();hideTime=flash=0;last=performance.now();debt=0
     audio.mode('play');show('hud',true)
     identify()
@@ -280,7 +294,7 @@ function playback(){
 }
 function replayTick(dt){
  const f=film.step(dt,(ev,d,s)=>{
-   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1),d.back, (d.side?s.a:s.p).main,d.fatigue);if(d.special)audio.special(d.special,!!d.side,(d.side?s.a:s.p).player);view.impact(d)}
+   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1),d.back, (s.actors?.[d.side]??(d.side?s.a:s.p)).main,d.fatigue);if(d.special)audio.special(d.special,!!d.side,(s.actors?.[d.side]??(d.side?s.a:s.p)).player);view.impact(d)}
    if(ev==='swing'&&!d.i)audio.swing(d.s.kind,.72)
    if(ev==='net')audio.net()
    if(ev==='land')audio.land()
@@ -301,6 +315,7 @@ function events(ev,d){
  if(['swing','hit','net','land'].includes(ev))film.sound(ev,d)
  const side=i=>i?'ai':'player',pan=x=>clamp((x-(game?.p.x||0))/4,-1,1)
  if(ev==='ready'){
+   earlyTap=null
    hideTime=0;audio.ui('ready');heldSince=0;pressed=source='';flash=0;show('skillPulse',false)
    html('pace','')
  }else if(ev==='hit'){
@@ -316,7 +331,7 @@ function events(ev,d){
        pulse.getAnimations().forEach(a=>a.cancel())
        pulse.animate([{opacity:.9},{opacity:.58,offset:.32},{opacity:0}],{duration:475,easing:'ease-out',fill:'forwards'})
      }
-     toast((d.side?'对手 · ':'')+skill.name+'<small>'+shots[d.kind]+'　× 0.1</small>',.25)
+     toast((d.side===2?'搭档 · ':d.side?'对手 · ':'')+skill.name+'<small>'+shots[d.kind]+'　× 0.1</small>',.25)
    }
    if(Number.isFinite(d.speed)&&d.speed)html('pace',Number(d.speed)+'<small>KM/H</small>')
    if(!d.side&&!d.feeding){
@@ -325,7 +340,7 @@ function events(ev,d){
      if(!game.opts.online&&opt.motion>0&&!d.special&&d.kind==='jump')slow=.019
    }
  }else if(ev==='pass'&&!d.i)audio.pass(d.speed,pan(d.x))
- else if(ev==='swing')audio.swing(d.s.kind==='jump'?'smash':d.s.kind,d.i?.55:game.power*.46+.54,d.i?pan(game.a.x):.26,!!d.i)
+ else if(ev==='swing')audio.swing(d.s.kind==='jump'?'smash':d.s.kind,d.i?.55:game.power*.46+.54,d.i?pan(game.actors[d.i].x):.26,!!d.i)
  else if(ev==='step'){audio.step(clamp(d.mag*.18,.27,1),side(d.i),pan(d.b.x));if(d.fall)audio.slide(pan(d.b.x),d.i)}
  else if(ev==='point'){
    pressed=source='';game.charge=0
@@ -342,10 +357,11 @@ function events(ev,d){
 const ctx=$('#map canvas').getContext('2d')
 const toX=x=>128+x*34,toZ=z=>211+z*26
 function targets(m){
+ const pairs=m.opts.mode==='doubles'
  const serving=m.state==='ready'&&!m.server||m.state==='serve'&&!m.server
  const showTarget=!m.feeding&&(serving||m.incoming&&!m.failed)
  const focused=usingFocus()&&m.incoming&&armed(m.p)
- const shot=m.decision?.action||pressed
+ const shot=m.decision?.action||touch.queued||pressed
  const preferred=shot||(focused?specialAction(m.p.player,'rush'):'long')
  m.aimTarget=showTarget?m.aimFor(preferred,serving):null
  if(showTarget&&!m.decision&&['attack','drive'].includes(preferred)&&m.incoming){
@@ -354,22 +370,27 @@ function targets(m){
    m.aimTarget=target(preferred,m.aim,0,false,m.side,kind)
  }
  m.shortAim=preferred==='touch'
- m.shortTarget=showTarget&&!shot?m.aimFor(focused?'veil':'touch',serving):null
+ m.shortTarget=showTarget&&!shot&&!m.aim.spot?m.aimFor(focused?'veil':'touch',serving):null
  m.serviceSide=serving&&!m.feeding?-m.side:0
- m.aimFault=m.aimTarget?fault(m.aimTarget,0,serving,m.side):''
- m.shortFault=m.shortTarget?fault(m.shortTarget,0,serving,m.side):''
+ m.aimFault=m.aimTarget?fault(m.aimTarget,0,serving,m.side,pairs):''
+ m.shortFault=m.shortTarget?fault(m.shortTarget,0,serving,m.side,pairs):''
 }
 function map(m=game,c=ctx){
  const {a,p,ball,flight:f}=m
+ const pairs=m.actors?.length===4,w=pairs?3.05:2.59,deep=pairs?5.96:6.7
  c.clearRect(0,0,256,422)
- c.fillStyle='#237465ac';c.fillRect(toX(-2.59),toZ(-6.7),176,348)
+ c.fillStyle='#237465ac';c.fillRect(toX(-w),toZ(-6.7),68*w,348)
  if(m.serviceSide){
    c.fillStyle='#8cff9a88'
-   c.fillRect(128,toZ(-6.7),m.serviceSide*88,26*4.74)
+   c.fillRect(128,toZ(-deep),m.serviceSide*34*w,26*(deep-1.96))
  }
- c.strokeStyle='#c2d9dc99';c.lineWidth=3;c.strokeRect(toX(-2.59),toZ(-6.7),176,348);c.beginPath()
+ c.strokeStyle='#c2d9dc99';c.lineWidth=3;c.strokeRect(toX(-w),toZ(-6.7),68*w,348);c.beginPath()
  for(const s of [-1,1]){
-   c.moveTo(40,toZ(1.98*s));c.lineTo(216,toZ(1.98*s));c.moveTo(128,toZ(s*1.98));c.lineTo(128,toZ(s*6.7))
+   if(pairs){
+     c.moveTo(toX(-w),toZ(5.94*s));c.lineTo(toX(w),toZ(5.94*s))
+     c.moveTo(toX(2.57*s),toZ(-6.7));c.lineTo(toX(2.57*s),toZ(6.7))
+   }
+   c.moveTo(toX(-w),toZ(1.98*s));c.lineTo(toX(w),toZ(1.98*s));c.moveTo(128,toZ(s*1.98));c.lineTo(128,toZ(s*6.7))
  }
  c.stroke();c.fillStyle='#f2faff';c.fillRect(17,209,222,4)
  function dot(v,r,color){
@@ -393,21 +414,32 @@ function map(m=game,c=ctx){
    c.fillStyle='#60d7ff2b';c.fill()
    c.beginPath();c.moveTo(toX(p.x),toZ(p.z));c.lineTo(toX(m.plan.x),toZ(m.plan.z));c.stroke()
  }
- dot(p,11,'#fff');dot(a,11,'#ff713e');dot(ball,6,'#daff36')
+ if(pairs){
+   dot(m.actors[2],14,'#39efdf');dot(m.actors[3],13,'#ff9a52')
+   const v=m.actors[m.state==='flight'?m.receiver:m.server]
+   if(v&&m.state!=='point'){
+     c.beginPath();c.arc(toX(v.x),toZ(v.z),20,0,Math.PI*2)
+     c.lineWidth=3;c.strokeStyle='#f6ffff';c.stroke()
+   }
+ }
+ dot(p,14,'#fff');dot(a,13,'#ff713e');dot(ball,11,'#172622');dot(ball,8,'#daff36')
 }
 function updateHud(q){
- const m=game,serve=m.state==='ready',point=m.state==='point',guide=opt.help
+ const m=game,serve=m.state==='ready',point=m.state==='point',guide=opt.help,pairs=m.opts.mode==='doubles'
  const eta=m.eta
  const can=m.incoming&&!m.flight.net&&!m.decision&&!m.failed&&eta>=-lateWindow
  const inputDelay=m.opts.online?Math.min(.10,(m.rtt||0)*.0005)/rate(m):0
  const sweet=Math.abs(eta-inputDelay-Math.min(.165,(m.plan?.c.t||1)*.59))<=.064
  hudInfo(m)
  text('pScore',m.score[0]);text('aScore',m.score[1])
- el('pl').classList.toggle('serving',!m.server);el('op').classList.toggle('serving',!!m.server)
+ el('pl').classList.toggle('serving',!team(m.server));el('op').classList.toggle('serving',!!team(m.server))
  const tied=m.score[0]===m.score[1],high=Math.max(...m.score),leader=+(m.score[1]>m.score[0])
- text('status',m.drill?'训练累计　'+m.stats.hits+' 次回球':!m.training&&['standard','tour','single','zones'].includes(m.opts.mode)&&high>=m.opts.goal-1&&!m.result?.gameOver?(tied?(high===caps[m.opts.goal]-1?'下一分决胜':'平分'):(leader?'对方':'我方')+(m.games[leader]===m.need-1&&m.need===2?'赛点':'局点')):'')
+ text('status',m.drill?'训练累计　'+m.stats.hits+' 次回球':!m.training&&['standard','tour','single','doubles','zones'].includes(m.opts.mode)&&high>=m.opts.goal-1&&!m.result?.gameOver?(tied?(high===caps[m.opts.goal]-1?'下一分决胜':'平分'):(leader?'对方':'我方')+(m.games[leader]===m.need-1&&m.need===2?'赛点':'局点')):'')
  html('count',m.rally+'<small>RALLY</small>')
- show('win',point);show('energy',!point&&guide);show('map',guide)
+ const adjusting=!opt.touch&&!!fineStep(m,0,m.p,m.keys)
+ text('assist',adjusting?'微调中':movementModes[opt.footwork]+' ↻')
+ el('assist').classList.toggle('adjusting',adjusting||opt.footwork==='auto')
+ show('win',point);show('energy',!point&&(guide||opt.touch));show('map',guide||opt.touch||pairs)
  staminaHud(m)
  if(!point&&m.state==='flight'&&m.p.energy<.46&&m.time-lastBreath>2.6+m.p.energy*2&&!m.decision&&m.eta>.28){
     audio.breath(.36+.36*tired(m.p.energy));lastBreath=m.time
@@ -417,27 +449,28 @@ function updateHud(q){
  el('energy').classList.toggle('full',full)
  el('energy').classList.toggle('armed',full&&focus)
  text('focusTip',skill.name+'　'+(full?key('KeyG')+' + '+key('Mouse0')+' / '+key('Mouse2'):m.p.focus===100?'需要体能 '+skill.stamina:m.p.focus+' / 100'))
- const cine=cutActive(m)&&opt.cinema!==false
- show('cinema',cine)
+ const special=cutActive(m)&&opt.cinema!==false,cine=special&&!m.incoming
+ show('cinema',special)
  el('hud').classList.toggle('film',cine)
- if(cine){
+ el('hud').classList.toggle('receiving',special&&m.incoming)
+ if(special){
    const id=m.actors[m.hitter].player,talent=signatures[id]
    el('cinema').style.setProperty('--tone',talent.color)
    $('#cinema strong').textContent=players[id].name+'　'+talent.name
-   $('#cinema small').textContent=(m.hitter?'破解　'+talent.counter:talent.detail)
+   $('#cinema small').textContent=(team(m.hitter)?'破解　'+talent.counter:talent.detail)
  }
  const grade=m.p.quality
  show('grade',guide&&!!grade&&!cine)
  if(grade&&guide)html('grade',(grade.miss?'空挥　':'击球质量　')+'<b>'+grade.total+'</b> / 100'+
      (grade.gain?'<strong>能量 +'+grade.gain+'</strong>':'')+'<small>触球 '+grade.contact+'　落点 '+grade.placement+'</small>')
- if(guide)map()
+ if(guide||opt.touch||pairs)map()
  const deep=focus&&full&&m.incoming?'强势':serve&&!m.server&&!m.feeding?'长发':'长球'
  const short=focus&&full&&m.incoming?'轻放':serve&&!m.server&&!m.feeding?'短发':'短球'
  const both=m.aimFault&&m.aimFault===m.shortFault
  let call=both?m.aimFault:[m.aimFault?(m.shortAim?short:deep)+' · '+m.aimFault:'',m.shortFault?short+' · '+m.shortFault:''].filter(Boolean).join('　')
- if(!call&&m.serviceSide)call='发往对面'+(m.serviceSide>0?'右':'左')+'区　·　亮区有效'
- if(m.state==='flight'&&m.fault)call=(m.hitter?'对手':'我方')+m.fault
- if(point&&m.flight&&!m.flight.net)call=m.fault&&m.fault!=='出界'?m.fault:margin(m.flight.target)
+ if(!call&&m.serviceSide)call='发往对面'+(m.serviceSide>0?'右':'左')+'区'+(opt.touch?'':'　·　亮区有效')
+ if(m.state==='flight'&&m.fault)call=(team(m.hitter)?'对手':'我方')+m.fault
+ if(point&&m.flight&&!m.flight.net)call=m.fault&&m.fault!=='出界'?m.fault:margin(m.flight.target,pairs)
  show('lineCall',!!call&&guide&&!cine)
  text('lineCall',call)
  el('lineCall').classList.toggle('danger',!!(m.aimFault||m.shortFault||m.fault||point&&m.result.out))
@@ -446,20 +479,24 @@ function updateHud(q){
  if(guide)html('guide',serve&&!m.server&&!m.feeding?'<b>你发球</b>'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+'　·　鼠标控制落点':
   '<kbd>WASD</kbd> 走位'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+k('Space','进攻')+'<kbd>H</kbd> 指南')
  const netDelay=m.opts.online&&m.age>=.156
- text('mapLabel',netDelay?'等待同步':point?'落地位置':m.incoming?'蓝圈 · 接球':m.serviceSide?'发球目标':'落点')
+ text('mapLabel',netDelay?'等待同步':point?'落地位置':m.incoming?'你接球':pairs&&m.receiver===2&&m.state==='flight'?'搭档接球':m.serviceSide?'发球目标':pairs?'全场 2V2':'落点')
  const c=can?contactNow(m):null
  const diveLesson=m.opts.mode==='learn'&&m.opts.feed===4
  const near=can&&c&&(inReach(m.p,c,0)||diveLesson&&Math.hypot(m.p.x-c.x,m.p.z-c.z)<=1.75&&m.p.z>c.z)
  const open=near&&eta<=m.window&&m.p.cool<=0
+ const queued=touch.render(m,open)||earlyTap?.action
  const direction=can?movementHelp(m.p,m.plan):''
  const prep=serve&&!m.feeding&&!m.server&&!m.lockout
  const winding=!m.failed&&(m.decision||m.predicted)&&(m.incoming||m.state==='serve'&&!m.server)
  const blocked=m.incoming&&m.flight.net
  const warn=!m.incoming&&m.state==='flight'&&m.a.shot?.time<0&&['smash','kill','jump'].includes(m.a.shot.kind)
  const late=m.incoming&&!m.decision&&!m.failed&&!can&&!blocked
- show('timing',!point&&(serve||guide&&(can||winding||late||blocked||warn||m.incoming&&m.failed)))
+ const covering=pairs&&m.state==='flight'&&m.receiver===2&&!m.fault&&!m.flight.net
+ show('timing',!point&&(serve||covering||guide&&(can||winding||late||blocked||warn||m.incoming&&m.failed)))
  let tip=''
- if(serve)tip=m.feeding?m.server?'准备接球':'准备防守':m.lockout?'等待预测':prep?'点击发球 · 手动跑位':'准备接发'
+ if(serve)tip=m.feeding?m.server?'准备接球':'准备防守':m.lockout?'等待预测':prep?opt.touch?'点按发球':'点击发球 · '+movementModes[opt.footwork]:pairs?(m.server===2?'搭档发球':m.receiver===2?'搭档接发 · 准备补位':'准备接发'):'准备接发'
+ else if(covering)tip=canIntercept(m,0)?'搭档接球 · 可截击':'搭档接球 · 补位'
+ else if(queued)tip='已预备 · '+({attack:'进攻',long:'高远',touch:'吊球',rush:'大招',veil:'大招',jump:'跳杀',drive:'平抽',dive:'鱼跃'})[queued]
  else if(m.incoming&&m.failed)tip='挥空 · 距离不足'
  else if(winding)tip=m.state==='serve'?'发球':(m.decision?.special?skill.name:shots[m.decision?.kind||m.predicted.shot.kind])+' · 已引拍'
  else if(warn)tip='对手准备下压 · 回中防守'
@@ -468,9 +505,10 @@ function updateHud(q){
  else if(can&&guide){
    if(!c)tip='球已过低'
    else if(m.p.cool>0)tip='收拍中 · '+Math.ceil(m.p.cool*1000)+' ms'
-   else if(!near)tip=direction?'往蓝圈移动　'+direction:'再靠近来球'
+   else if(!near)tip=adjusting?'脚步微调中':m.keys.auto&&!touch.manual?'正在跑位':direction?opt.touch?'往蓝圈移动':'往蓝圈移动　'+direction:'再靠近来球'
    else if(pressed)tip=open?(opt.twoTap?'再按一次击球':'松开击球！'):'蓄力 '+Math.round(m.charge*100)+'%'
    else if(!open)tip=m.p.rushed?'空挥后稍等 · 看绿圈':'已到位 · 等待来球'
+   else if(opt.touch)tip=sweet?'现在击球！':c.y>=1.94?'高球 · 可进攻':'可以回球'
    else if(m.opts.mode==='learn'&&m.opts.feed===3)tip=eta>=.18?'按 '+key('KeyE')+' 跳杀':'跳杀需再早一点'
    else if(diveLesson)tip=eta>=.18?'按 '+key('KeyF')+' 鱼跃':'鱼跃需再早一点'
    else if(focus&&full)tip=skill.name+' · 选择线路'
@@ -487,13 +525,31 @@ function updateHud(q){
  bar.style.left=clamp(1-(center+.064)/max)*100+'%'
  bar.style.right=clamp((center-.064)/max)*100+'%'
  bar.style.background=near?'var(--lime)':'#ffac62'
+ const tracking=m.state==='flight'&&q?.visible&&!cine&&m.air>.035&&!m.fault&&!m.flight.net
+ const spot=el('birdHalo')
+ spot.hidden=!tracking
+ if(tracking){
+   const distance=Math.hypot(m.ball.x-m.p.x,m.ball.y-1.6,m.ball.z-m.p.z)
+   spot.style.cssText='left:'+q.x+'px;top:'+q.y+'px;opacity:'+clamp((distance-.9)/2.6)
+ }
  const visible=guide&&can&&q?.visible&&q.x>0&&q.x<innerWidth&&q.y>0&&q.y<innerHeight
- show('ret',visible&&eta<1.2)
- if(visible&&eta<1.2){
-   const r=clamp(eta/.64)*38+15,e=el('ret').style
+ show('ret',visible&&eta<1.55)
+ if(visible&&eta<1.55){
+   const r=clamp(eta/.64)*Math.min(38,innerHeight*.065)+15,e=el('ret').style
    e.left=q.x+'px';e.top=q.y+'px';e.width=e.height=r*2+'px'
    e.borderColor=!near?'#ffae62':open?sweet?'#e4ff53':'#6effbd':'#ffffffc7'
    e.borderWidth=sweet&&open?'3px':'1.8px'
+ }
+ const cue=visible&&!near&&!cine&&direction&&!m.failed&&(!opt.touch||innerHeight>=350)
+ show('footCue',!!cue)
+ if(cue){
+   const elCue=el('footCue'),dx=m.plan.x-m.p.x,dz=m.plan.z-m.p.z
+   elCue.style.left=clamp(q.x,65,innerWidth-65)+'px'
+   elCue.style.top=clamp(q.y+Math.min(65,innerHeight*.135),42,innerHeight*.75)+'px'
+   elCue.firstElementChild.style.transform='rotate('+Math.atan2(dz,dx)+'rad)'
+   const label=adjusting?'微调　':opt.touch||m.keys.auto?'':direction+'　'
+   elCue.firstElementChild.style.color=adjusting?'var(--lime)':''
+   elCue.lastElementChild.textContent=label+Math.hypot(dx,dz).toFixed(1)+' m'
  }
  show('offscreen',guide&&can&&!visible&&!!q)
  if(guide&&can&&!visible&&q){
@@ -531,9 +587,10 @@ function begin(action,code){
  if(game.state==='ready'){
    if(game.feeding||game.server||game.lockout)return
    if(!['long','touch','attack'].includes(action)){toast('请用长球或短球发球');return}
- }else if(!game.incoming)return
+ }else if(!game.incoming){if(canIntercept(game,0))submit(action);return}
  if(opt.twoTap&&pressed===action){end(source,true);return}
  if(pressed)cancelHold()
+ earlyTap=null
  const choice=combo(action,game.incoming&&usingFocus()&&armed(game.p))
  if(['long','touch','attack'].includes(choice)&&game.incoming&&game.eta>game.window){
    game.send?.('hold',{action})
@@ -544,7 +601,10 @@ function begin(action,code){
 function end(code,force=false){
  if(opt.twoTap&&!force||source!==code||!pressed)return
  if(game?.incoming&&scene==='play'&&!pane){
-    submit(combo(pressed,usingFocus()&&armed(game.p)),game.charge)
+    const action=combo(pressed,usingFocus()&&armed(game.p))
+    if(!game.opts.online&&opt.beginnerTime&&!game.training&&game.opts.level===0&&game.eta>game.window&&game.time-heldSince<.21)
+      earlyTap={action,rally:game.rally,attempt:game.attempt}
+    else submit(action,game.charge)
  }
  if(game)game.charge=0
  pressed=source=''
@@ -560,10 +620,22 @@ function input(action){
 }
 function cmd(o){
  audio.ui(o==='back'?'back':'click')
- if(o==='swap')game.swap(0)
+ if(o==='footwork'){
+    opt.footwork=({fine:'auto',auto:'manual',manual:'fine'})[opt.footwork]
+    save()
+    if(pane==='options')modal('options')
+    else if(game){
+      movementKeys(game)
+      toast(({fine:'靠近蓝圈后松键微调',auto:'自动跑位 · WASD 接管',manual:'纯手动 · WASD 跑位'})[opt.footwork])
+    }
+ }
+ else if(o==='beginnerTime'){opt.beginnerTime=!opt.beginnerTime;save();modal('options')}
+ else if(o==='swap')game.swap(0)
  else if(o==='ok')game.confirmBreak(0)
  else if(o==='guess1'||o==='guess2')game.call(0,+o.at(-1))
  else if(o==='kit'&&room){net.send('kitChange');modal('kit')}
+ else if(o.startsWith('mate-')){opt.partner=+o.slice(-1);save();modal('doubles')}
+ else if(o==='fill')net.send('fill')
  else if(o==='standard')start('standard')
  else if(o==='reselect'){home();modal('kit')}
  else if(o==='retryLesson'){const [,mode,id]=guidance(game);start(mode,0,id)}
@@ -595,7 +667,7 @@ function cmd(o){
  else if(o.startsWith('bind-')){bind=o.slice(5);notice='';modal('keys')}
  else if(o==='keys'||o==='options'){notice=bind='';modal(o)}
  else if(o==='defaults'){bind='';notice='已恢复默认键位';opt.binds={};save();modal('keys')}
- else if(o==='create'||o==='join')enterRoom(o)
+ else if(['create','join','createPairs','joinPartner'].includes(o))enterRoom(o)
  else if(o==='leave'){home()}
  else if(o==='copy'){
     const path=location.href.split('#')[0]+'#room='+room.code+(net.url!==defaultServer?'&server='+encodeURIComponent(net.url):'')
@@ -624,6 +696,8 @@ function cmd(o){
  }else if(o==='expand'){
    if(document.activeElement?.dataset.op==='expand')document.activeElement.blur()
    toggleFullscreen()
+ }else if(['touch','autoRun'].includes(o)){
+   release();opt[o]=!opt[o];touch.mode();view?.resize(opt.quality);save();modal('options')
  }else if(['quality','trail','cinema','helpToggle','twoTap','sticky','feint','plain'].includes(o)){
    if(o==='quality'){
      opt.quality=(opt.quality+1)%3;view?.resize(opt.quality)
@@ -648,11 +722,11 @@ document.addEventListener('pointerover',e=>{if(e.target.matches('button'))audio.
 document.addEventListener('pointerdown',()=>audio.unlock(),{capture:true})
 court.addEventListener('contextmenu',e=>e.preventDefault())
 function pointer(e){
- if(scene==='play'&&e.pointerType!=='touch')aim(axis(2*e.clientX/innerWidth-1,opt.sens),axis(2*e.clientY/innerHeight-1,opt.sens))
+ if(scene==='play'&&!opt.touch&&e.pointerType!=='touch')aim(axis(2*e.clientX/innerWidth-1,opt.sens),axis(2*e.clientY/innerHeight-1,opt.sens))
 }
 court.addEventListener('pointermove',pointer)
 court.addEventListener('mousedown',e=>{
- if(scene!=='play'||pane||e.button>2)return
+ if(scene!=='play'||pane||e.button>2||opt.touch||e.sourceCapabilities?.firesTouchEvents)return
  e.preventDefault();pointer(e)
  const code='Mouse'+e.button
  begin(actionFor(opt,code),code)
@@ -678,8 +752,8 @@ section.addEventListener('mousedown',e=>{
  }
 },true)
 function controlPacket(m){
- const {KeyW,KeyA,KeyS,KeyD,ShiftLeft,ShiftRight}=m.keys
- return {keys:{KeyW,KeyA,KeyS,KeyD,ShiftLeft,ShiftRight},aim:m.aim}
+ const {KeyW,KeyA,KeyS,KeyD,ShiftLeft,ShiftRight,mx,mz,auto,fine}=m.keys
+ return {keys:{KeyW,KeyA,KeyS,KeyD,ShiftLeft,ShiftRight,mx,mz,auto,fine},aim:m.aim}
 }
 function sendMovement(k){
  if(game?.opts.online&&!pane&&!netFrozen&&scene==='play'&&/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(k)){
@@ -739,7 +813,7 @@ async function toggleFullscreen(){
    if(document.fullscreenElement)await document.exitFullscreen()
    else await document.documentElement.requestFullscreen()
  }catch{
-   text('fullHint','浏览器未允许网页全屏，可按 F11 切换')
+   text('fullHint',opt.touch?'当前浏览器不支持网页全屏':'浏览器未允许网页全屏，可按 F11 切换')
    show('fullHint',true);clearTimeout(fullTimer);fullTimer=setTimeout(()=>show('fullHint',false),3100)
  }
 }
@@ -750,19 +824,24 @@ document.addEventListener('fullscreenchange',()=>{
  }
  view?.resize(opt.quality)
 })
-window.addEventListener('resize',()=>view?.resize(opt.quality))
+window.addEventListener('resize',()=>{touch.release();view?.resize(opt.quality)})
 window.addEventListener('blur',()=>{if(scene==='replay')endReplay();if(scene==='play'&&!__TEST__){if(game.opts.online){release();game.send('release')}else pause()}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene==='play'&&!__TEST__&&!game.opts.online)pause()})
 court.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()})
 function advance(dt){
  const m=game,k=m.keys
+ movementKeys(m)
+ if(earlyTap){
+   if(!m.incoming||m.attempt!==earlyTap.attempt||m.rally!==earlyTap.rally||m.failed||m.decision)earlyTap=null
+   else if(m.eta<=.185&&m.p.cool<=0){submit(earlyTap.action);earlyTap=null}
+ }
  const dx=+!!k.ArrowRight-+!!k.ArrowLeft,dy=+!!k.ArrowDown-+!!k.ArrowUp
  if(dx||dy)aim(m.aim.x+dx*dt*2.8,m.aim.y+dy*dt*2.8)
  if(pressed&&m.incoming){
    m.charge=clamp((m.time-heldSince)/.38)
    if(m.eta < -lateWindow)cancelHold()
  }
- const tempo=m.state==='point'||m.state==='ready'?1:m.speed
+ const tempo=m.state==='point'||m.state==='ready'?1:m.speed*responseRate(m,opt.beginnerTime)
  debt+=dt*tempo*(slow>0?.31:1)
  slow=Math.max(0,slow-dt)
  flash*=Math.exp(-dt*23)
@@ -786,8 +865,8 @@ requestAnimationFrame(loop)
 function identify(){
  const o=game.opts
  text('mode',o.mode==='single'?'快打　/　'+o.goal+' 分局':modes[o.mode]+(o.mode==='tour'?'　'+(stage+1)+'/4':game.need===2?'　15 分':''))
- text('rival',game.training?'陪练':game.ai.name)
- text('myname',players[game.p.player].name+' · 你')
+ text('rival',o.mode==='doubles'?opt.touch?'对方':game.ai.name+' / '+players[game.actors[3].player].name:game.training?'陪练':game.ai.name)
+ text('myname',o.mode==='doubles'?opt.touch?'我方':players[game.p.player].name+' / '+players[game.actors[2].player].name:opt.touch?'你':players[game.p.player].name+' · 你')
  el('op').style.borderColor=players[game.a.player].color
 }
 function hudInfo(m){
@@ -796,7 +875,8 @@ function hudInfo(m){
  let t=''
  const names=['左','右'],lessons=lessonKeys(opt)
  if(m.need===2)t='局数 '+m.games.join(' : ')+'　'+(m.ends?'乙区':'甲区')+'\n'
- t+='我方 '+rackets[m.p.main]+'　/　对手 '+rackets[m.a.main]
+ if(o.mode==='doubles')t+='搭档　'+players[m.actors[2].player].name+'　·　青色标记'
+ else t+='我方 '+rackets[m.p.main]+'　/　对手 '+rackets[m.a.main]
  text('equip',t)
  let task=''
  if(o.mode==='zones'){
@@ -809,7 +889,7 @@ function hudInfo(m){
  else if(o.mode==='week')task=challenge[o.feed]+' · '+f.completed+' 次成功'
  else if(o.mode==='learn')task=lessons[o.feed]+' · '+(o.feed?
     ['','换握后轻挡','中路平抽','退到蓝圈再起跳','原地等低球','死球时换拍'][o.feed]:
-    [key('Mouse0')+'打深',key('Mouse2')+'轻放',key('Space')+'进攻'][Math.floor(n/2)]||'')
+    (opt.touch?['点高远','点吊球','点进攻']:[key('Mouse0')+'打深',key('Mouse2')+'轻放',key('Space')+'进攻'])[Math.floor(n/2)]||'')
  if(m.state==='ready'&&m.opts.online&&!m.lockout&&!m.feeding)task+='　发球 '+Math.max(0,Math.ceil(12+(o.mode==='predict'&&n<6?3:0)-m.elapsed))+'s'
  html('task',task)
  if(point){
@@ -818,15 +898,15 @@ function hudInfo(m){
    const swapping=o.mode==='learn'&&o.feed===5
    const may=left>0&&(swapping||!m.result.final&&!m.training)
    const swap=m.switches?.[0]
-   const button=may&&(m.p.swaps||between)?btn('swap',(swap?'取消换拍':'换 '+rackets[m.p.reserve])+' · '+key('KeyB'),''):''
+   const button=may&&(m.p.swaps||between)?btn('swap',(swap?'取消换拍':'换 '+rackets[m.p.reserve])+(opt.touch?'':' · '+key('KeyB')),''):''
    html('interval',m.result.final&&!swapping?'':(between?'交换场区　'+m.games.join(' : ')+'<br>':'')+
       (m.confirm?.[0]?'已确认':button+(between?btn('ok','下一局 ↵',''):''))+
       (may?'<span id="timer"></span><div class="bar"></div>':''))
    if(el('timer')){text('timer',' '+left.toFixed(1)+'s');$('#interval .bar').style.transform='scaleX('+left/m.pointTime+')'}
-   text('verdict',o.mode==='coop'?m.result.reason:m.training?'练习反馈':(m.result.win?'你':'对手')+(m.result.final?'赢下比赛':between?'赢下本局':'得分'))
+   text('verdict',o.mode==='coop'?m.result.reason:m.training?'练习反馈':(m.result.win?o.mode==='doubles'?'我方':'你':'对手')+(m.result.final?'赢下比赛':between?'赢下本局':'得分'))
    const summary=pointReason(m.result.reason,m.result.pointWinner??m.result.w)
    const explain=m.miss?.i===0&&opt.help?m.miss.text:''
-   text('reason',(explain&&!m.training&&['single','tour','standard'].includes(o.mode)?explain:summary)+'　/　'+m.rally+' 拍')
+   text('reason',(explain&&!m.training&&['single','doubles','tour','standard'].includes(o.mode)?explain:summary)+'　/　'+m.rally+' 拍')
  }
 }
 let netFrozen=false,finishedId='',pending=false
@@ -852,7 +932,7 @@ function networkEvent(p){
      banner('')
      if(finishedId===p.game&&scene==='over'){modal('summary');return}
      finishedId=p.game
-     const v=p.final,win=v.w===seat||v.w==='both'
+     const v=p.final,win=v.w===team(seat)||v.w==='both'
      const reason=v.reason==='正常结束'&&game.result?.reason?game.result.reason:
        ['主动退赛','掉线判负'].includes(v.reason)?(win?'对手':'我方')+v.reason:v.reason
      game.result={...game.result,final:true,win,void:v.w===-1,reason}
@@ -886,25 +966,26 @@ function networkEvent(p){
 }
 async function enterRoom(op){
  code=el('code').value.toUpperCase().trim();endpoint=el('server').value.trim()
- if(op==='join'&&!/^[A-Z0-9]{6}$/.test(code)){text('hint2','请输入六位房码');return}
+ if(op.startsWith('join')&&!/^[A-Z0-9]{6}$/.test(code)){text('hint2','请输入六位房码');return}
  if(pending)return
  pending=true;show('loading',true)
  try{
   if(!view)view=await createView(court)
-  net?.close();net=connect('standard',code,op,endpoint,networkEvent)
+  net?.close();net=connect(op==='createPairs'?'doubles':'standard',code,op.startsWith('create')?'create':'join',endpoint,networkEvent,op==='joinPartner')
   if(net)banner('正在连接球馆…')
  }catch(e){console.error(e);modal('error')}finally{show('loading',false);pending=false}
 }
 function onlineClock(now){
  if(!room)return
  const left=Math.ceil((room.left-now+netStatus)/1000)
- if(room.stage==='countdown')banner((room.first===seat?'你':'对手')+'先发球　·　'+Math.max(1,left))
+ if(room.stage==='countdown')banner((room.first===seat?'你':room.first===team(seat)?'搭档':'对手')+'先发球　·　'+Math.max(1,left))
  if(room.stage==='frozen')banner('连接中断　·　等待重连 '+Math.max(0,left)+'s')
  if(room.stage==='resume')banner('比赛恢复　·　'+Math.max(1,left))
 }
 function networkTick(dt){
  const m=game
  if(!m||netFrozen)return
+ if(!pane)movementKeys(m)
  const now=performance.now()
  const dx=+!!m.keys.ArrowRight-+!!m.keys.ArrowLeft,dy=+!!m.keys.ArrowDown-+!!m.keys.ArrowUp
  if(dx||dy)aim(m.aim.x+dx*dt*2.8,m.aim.y+dy*dt*2.8)

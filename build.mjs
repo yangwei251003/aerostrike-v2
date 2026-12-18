@@ -7,7 +7,7 @@ const options={
   outdir:'.',outbase:'.',entryNames:'[name]',assetNames:'[dir]/[name]'
 }
 const extensions=['png','jpg','webp','webm','wav','ogg','mp3','woff2','ttf','bin','glb']
-const css=await readFile('src/ui.css','utf8')
+const css=await readFile('src/ui.css','utf8')+'\n'+await readFile('src/mobile.css','utf8')
 const notices=(await Promise.all(['licenses/Barlow.txt','licenses/three.txt','src/audio/CREDITS.md','src/rival/CREDITS.md'].map(p=>readFile(p,'utf8')))).join('\n')
 const template=(await readFile('src/layout.html','utf8'))
   .replace('</head>',()=>'<script type="text/plain" id="notices">'+notices+'</script></head>')

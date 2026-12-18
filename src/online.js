@@ -2,7 +2,7 @@ import {protocol} from './sync.js'
 const location=globalThis.location||{protocol:'file:',hostname:''}
 const base=location.protocol==='file:'?'ws://127.0.0.1:8243/play':location.origin.replace(/^http/,'ws')+'/play'
 export const defaultServer=location.hostname.endsWith('github.io')||location.hostname.endsWith('.githack.com')?'':base
-export function connect(mode,code,op,endpoint,callback){
+export function connect(mode,code,op,endpoint,callback,partner=false){
  const schema=location.protocol==='https:'?'wss:':'ws:'
  let url
  try{
@@ -17,7 +17,7 @@ export function connect(mode,code,op,endpoint,callback){
    const ws=socket=new WebSocket(url)
    const timeout=setTimeout(()=>{if(ws.readyState===0)ws.close()},5500)
    ws.onopen=()=>{
-     clearTimeout(timeout);send(action,{version:protocol,code,mode,token:auth()||seat?.token})
+     clearTimeout(timeout);send(action,{version:protocol,code,mode,partner,token:auth()||seat?.token})
    }
    ws.onmessage=e=>{
      if(ended||socket!==ws)return

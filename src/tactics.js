@@ -1,19 +1,20 @@
 import {clamp} from './flight.js'
 
 // Chalk edges in venue.js, including the 13 mm radius of the cork.
-export const court={wide:2.59,deep:6.7,short:1.96,centre:.02,cork:.013}
+export const court={wide:2.59,doubles:3.05,service:5.96,deep:6.7,short:1.96,centre:.02,cork:.013}
 const {wide,deep,short,centre,cork}=court
-export const outside=p=>Math.abs(p.x)>wide+cork+1e-9||Math.abs(p.z)>deep+cork+1e-9
-export function fault(p,i,serve,parity){
- const s=i?-1:1
+export const outside=(p,pairs=false)=>Math.abs(p.x)>(pairs?court.doubles:wide)+cork+1e-9||Math.abs(p.z)>deep+cork+1e-9
+export function fault(p,i,serve,parity,pairs=false){
+ const s=i&1?-1:1
  if(p.z*s>=0)return '未过网'
- if(outside(p))return '出界'
+ if(outside(p,pairs))return '出界'
+ if(serve&&pairs&&Math.abs(p.z)>court.service+cork+1e-9)return '发球过长'
  if(serve&&p.x*s*parity>centre+cork+1e-9)return '发球错区'
  if(serve&&Math.abs(p.z)<short-cork-1e-9)return '发球过短'
  return ''
 }
-export function margin(p){
- const d=Math.min(wide+cork-Math.abs(p.x),deep+cork-Math.abs(p.z))
+export function margin(p,pairs=false){
+ const d=Math.min((pairs?court.doubles:wide)+cork-Math.abs(p.x),deep+cork-Math.abs(p.z))
  return (d<-.000000001?'出界 ':'界内 ')+Math.round(Math.abs(d)*100)+' cm'
 }
 export function axis(value,sensitivity=1){
@@ -23,7 +24,15 @@ export function axis(value,sensitivity=1){
 }
 export const aimWidth=3.34
 export function target(action,aim,i=0,serve=false,parity=1,kind=''){
- const s=i?-1:1,x=clamp(aim.x,-1,1),y=clamp(aim.y,-1,1)
+ const s=i&1?-1:1,x=clamp(aim.x,-1,1),y=clamp(aim.y,-1,1)
+ // The touch stick specifies a court position independent of stroke type.
+ // Its serve range is confined to the active diagonal box.
+ if(aim.spot){
+   const width=aim.pairs?2.86:2.41
+   const depth=serve?(aim.pairs?3.96:4.28)-y*(aim.pairs?1.75:2.08):3.55-y*2.96
+   const offset=serve? -parity*width*.5+x*(width*.5-.13):x*width
+   return {x:s*offset,y:0,z:-s*depth}
+ }
  const soft=action==='touch'||['block','dive','net','drop'].includes(kind)
  const mid=serve?(soft?2.52:5.54):action==='veil'?1.32:soft?1.8:kind==='kill'?2.85:action==='long'||kind==='lift'||kind==='clear'?5.38:4.48
  // The two strokes have different neutral depths. Both cover all lines.

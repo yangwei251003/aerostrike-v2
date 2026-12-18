@@ -1,5 +1,19 @@
 # 设计、来源与验证
 
+## 2.4 双打、触屏与接球
+
+双打对角发球、左右区、轮换发球员与回合中的自由接球顺序参照[羽毛球规则第 11 节](https://www.worldbadminton.com/rules/)。游戏保留自有的快速局分、回合速度和绝技，分别判断双打后发球线与正常回合的底线。球托压线延用游戏原有的半径容差。
+
+从 [open-source-games](https://github.com/bobeff/open-source-games) 查找运动与多人玩法。除下文记录的 Blobby Volley 2 外，本次还阅读了 [SuperTuxKart 的 d9801c6 版本](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/README.md) 及下列原文件。
+
+| 文件 | 观察与本作验证 |
+|---|---|
+| [multitouch_device.cpp](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/src/input/multitouch_device.cpp)、[race_gui_multitouch.cpp](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/src/states_screens/race_gui_multitouch.cpp) | 上游分别维护触点、轴和出招区域。这里用浏览器 pointerId 与指针捕获区分两个摇杆和按钮，移动归零，落点保留。用三触点同时移动、瞄准和发球，再取消触点核对状态 |
+| [soccer_ai.cpp](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/src/karts/controller/soccer_ai.cpp) 的 SoccerAI::findTarget | 团队对球的分工与补位。这里以羽毛球的实际可达高度、剩余飞行时间和收拍状态选择一人，按每拍锁定，搭档补空当。测试对角接发、主动截击、四人同场及各自视角 |
+| [main.cpp](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/src/main.cpp)、[COPYING](https://github.com/supertuxkart/stk-code/blob/d9801c670f13b46e3d522c476ba5550123b03eff/COPYING) | 确认代码使用 GPL 第 3 版或更新版，媒体按各自许可处理。只读源码，未执行上游工程，也未引入上游代码、球员、图像或声音 |
+
+镜头追踪和松键微调的角度、距离与速度是本作的交互参数。见[对照方法和实战记录](verification-24.md)。
+
 ## 2.3 反手和鱼跃
 
 沿用下方的实战与教学取样，另对照 [Badminton Insight 反手高远、吊球和杀球的图解](https://badminton-insight.com/how-to-play-a-backhand-clear-drop-and-smash/)。转身留出挥拍空间，肘先收低，再由肩髋转动配合前臂加速，触球后转回防守。游戏里用相对触球时间控制手和拍杆的不同轨迹，避免让手腕独自承担整个转体幅度。

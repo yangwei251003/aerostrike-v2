@@ -41,6 +41,7 @@ export function movementHelp(b,plan){
  return [dz < -axis?'W':dz>axis?'S':'',dx < -axis?'A':dx>axis?'D':''].filter(Boolean).join(' + ')
 }
 export function lessonKeys(o){
+ if(o.touch)return ['跑位与回球','追身换握','平抽','跳杀','鱼跃','分间换拍']
  const k=id=>label(o,id)
  return ['手动跑位与回球',k('KeyQ')+' · 变握',k('KeyR')+' · 平抽',k('KeyE')+' · 跳杀',k('KeyF')+' · 鱼跃',k('KeyB')+' · 换拍']
 }
@@ -60,7 +61,7 @@ export function keyPanel(o,bind,notice,btn,primary){
 }
 export function controlsHelp(o,row,primary){
  const k=id=>'<kbd>'+label(o,id)+'</kbd>',skill=signatures[o.player??0]
- return '<p>发球后用 WASD 移动。蓝圈提示接球站位，靠近即可。白圈收紧、变绿时点按。橙色表示还要移动。打完一拍，记得自己回位。</p>'+
+ return '<p>镜头自动追球，鼠标只管落点。按球下方的方向提示用 WASD 跑动，靠近蓝圈后松键，角色会慢慢调整脚步。白圈变绿时点按击球。按住方向键位始终由你控制。点击左下角「松键微调」可切换自动跑位或纯手动。</p>'+
   row('<kbd>W A S D</kbd>　<kbd>Shift</kbd>','前后左右移动 · 加速追球')+
   row('<kbd>鼠标</kbd> 或 <kbd>方向键</kbd>','左右控线，上深下浅。红色会失分')+
   row(k('Mouse0')+' / '+k('KeyJ'),'长发球 · 高远 · 挑后场')+

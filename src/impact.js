@@ -78,7 +78,7 @@ export function makeWake(scene){
    ribbon.visible=!!(enabled&&m.special&&m.state==='flight'&&m.flight&&m.air<.56)
    if(!ribbon.visible)return
    const fast=m.special==='rush'
-   ink.color.set(signatures[(m.hitter?m.a:m.p).player].color)
+   ink.color.set(signatures[(m.actors?.[m.hitter]??(m.hitter?m.a:m.p)).player].color)
    ink.opacity=.86*clamp((.56-m.air)/.22)
    const trail=Math.min(m.air,fast?.067:.14)
    for(let j=0;j<=n;j++){

@@ -1,6 +1,7 @@
+import {team,partner,pairKits,nextServer,servicePositions,receiverFor,canIntercept,cover,avoidPartner} from './doubles.js'
 import {debit,stretchCost,recover,tired} from './endurance.js'
 import {fly,clamp,step} from './flight.js'
-import {players,shots,side,actor,resetActor,kit,legalKit,attributes,stroke,redirect,lane,hand,reach,cost,maxVel,baseType,edge,newStats,chooseContact,move,seedRng} from './rules.js'
+import {players,shots,side,actor,resetActor,kit,legalKit,attributes,stroke,redirect,lane,hand,reach,cost,maxVel,baseType,edge,newStats,chooseContact,fineStep,move,seedRng} from './rules.js'
 import {newFormat,prepare,recordHit,settle,feed} from './formats.js'
 import {divePose,inReach,contactNow,lateWindow,slowTicks,slowFactor} from './rules.js'
 import {target,fault,armed,specialAction,gradeShot,defenseTicks} from './tactics.js'
@@ -20,35 +21,41 @@ export class Match{
    this.speed=this.training?.8:1
    this.first=o.first??(this.need===2||o.online?+(this.random()<.5):0)
    this.server=this.first;this.time=0;this.round=0;this.score=[0,0];this.games=[0,0];this.history=[];this.ends=0;this.mid=false
-   this.actors=[0,1].map(i=>actor(legalKit(o.kits?.[i])?o.kits[i]:kit(i?(o.rival??o.level):0)))
+   this.doubles=o.mode==='doubles'
+   this.right=[0,1]
+   const initial=[0,1].map(i=>legalKit(o.kits?.[i])?o.kits[i]:kit(i?(o.rival??o.level):0))
+   const lineup=this.doubles?pairKits(...initial,o.partner):initial
+   this.actors=lineup.map((k,i)=>actor(legalKit(o.kits?.[i])?o.kits[i]:k))
    ;[this.p,this.a]=this.actors;this.ai=players[this.a.player]
-   this.aims=[{x:0,y:0},{x:0,y:0}];this.inputs=[{},{}]
-   this.totals=[newStats(),newStats()];this.stats=this.totals[0]
+   this.aims=this.actors.map(()=>({x:0,y:0}));this.inputs=this.actors.map(()=>({}))
+   this.totals=this.actors.map(newStats);this.stats=this.totals[0]
    this.fmt=newFormat();this.log=[];this.events=[];this.attempt=0;this.frame=0;this.ready()
  }
  get keys(){return this.inputs[0]} set keys(v){this.inputs[0]=v}
  get aim(){return this.aims[0]} set aim(v){this.aims[0]=v}
  get eta(){return this.plan?this.plan.c.t-this.air:10}
- get incoming(){return this.state==='flight'&&this.hitter===1&&!this.fault}
+ get incoming(){return this.state==='flight'&&this.turn===0&&!this.fault}
  get power(){return this.decision?clamp((this.time-this.decision.pressed)/.32):0}
- get window(){return this.state==='flight'&&this.actors[1-this.hitter].rushed?.23:.40}
+ get window(){return this.state==='flight'&&this.actors[this.turn].rushed?.23:.40}
  get pointTime(){return this.opts.mode==='learn'&&this.opts.feed===5?3:this.result?.final?1.45:this.result?.gameOver?20:this.drill?.82:this.training&&!(this.opts.mode==='learn'&&this.opts.feed===5)?1.35:3}
- get turn(){return this.state==='ready'?this.server:1-this.hitter}
+ get turn(){return this.state==='ready'||this.state==='serve'?this.server:this.doubles?this.receiver:1-this.hitter}
  get lockout(){return this.opts.mode==='predict'&&this.round<6&&this.elapsed<3}
- bot(i){return this.opts.bots||(!this.opts.online&&i===1)}
+ bot(i){return this.opts.bots||this.opts.computers?.includes(i)||(!this.opts.online&&i!==0)}
  service(i){const b=this.actors[i];return {x:b.x+side(i)*.08,y:1.1,z:b.z-side(i)*.73}}
  ready(retry=false){
    this.cue=this.slow=this.defense=0;this.special=null;this.fault='';this.lastKind=null;this.receivable=false;this.miss=null
    this.requests=[];this.attempt++;this.state='ready';this.elapsed=this.air=this.rally=this.charge=0
    this.plan=this.flight=this.decision=this.result=null;this.failed=false
-   this.switches=[false,false];this.confirm=[false,false];this.flips=[false,false]
+   this.switches=this.actors.map(()=>false);this.confirm=this.switches.slice();this.flips=this.switches.slice()
    this.aiAt=null;this.fmt.lastHit=null;this.late=false;this.passed=false
    if(!retry)this.roundSeed=this.random()*4294967296>>>0
    this.random=seedRng(this.roundSeed);prepare(this)
-   this.side=this.score[this.server]%2?-1:1
-   for(let i=0;i<2;i++){
+   this.side=this.score[team(this.server)]%2?-1:1
+   const positions=this.doubles?servicePositions(this):null
+   for(let i=0;i<this.actors.length;i++){
      const own=this.server===i,s=side(i),b=this.actors[i]
-     resetActor(b,this.training||this.opts.mode==='duel'?0:s*this.side*(own?.49:.93),s*(own?2.96:3.65))
+     if(positions)resetActor(b,...positions[i])
+     else resetActor(b,this.training||this.opts.mode==='duel'?0:s*this.side*(own?.49:.93),s*(own?2.96:3.65))
      if(this.training||this.opts.mode==='duel')b.energy=1
      if(own&&!this.training&&this.opts.mode!=='duel')this.aims[i]={x:-this.side*.37,y:0}
    }
@@ -85,7 +92,7 @@ export class Match{
    if(this.opts.mode==='predict'&&this.state==='ready'&&this.lockout&&i!==this.server&&this.fmt.left[i]>0&&[0,1,2].includes(v))this.fmt.guess=v
  }
  flip(i=0){
-   if(this.state!=='flight'||this.hitter===i||this.eta<=.08)return
+   if(this.state!=='flight'||this.turn!==i||this.eta<=.08)return
    this.flips[i]=!this.flips[i]
    if(this.decision)this.grip(i,this.decision,this.plan.c)
    this.hint(i,this.flips[i]?'切换握法 · 追身球':'自动选面')
@@ -112,7 +119,13 @@ export class Match{
    return true
  }
  request(action,charge=0,i=0,lag=0,reject=()=>{}){
-   if(!priority.includes(action)||this.turn!==i||this.requests.some(a=>a.action===action)){reject('duplicate');return}
+   if(!priority.includes(action)){reject('action');return}
+   if(this.turn!==i&&canIntercept(this,i)&&!this.requests.length){
+     this.receiver=i
+     const v=this.plan.c,s=side(i)
+     this.plan.x=v.x-s*.16;this.plan.z=s*clamp(s*v.z+.60,.64,7.14)
+   }
+   if(this.turn!==i||this.requests.some(a=>a.action===action)){reject('duplicate');return}
    if(this.state==='flight'&&(this.actors[i].cool>0||this.decision||this.failed)){
      reject('recovery');return
    }
@@ -131,7 +144,7 @@ export class Match{
    if(!done&&list.length)this.whiff(list[0].i,this.eta>this.window?'太早':this.eta<0?'太迟':'未触球')
  }
  press(action,charge=0,i=0,lag=0){
-   if(!priority.includes(action))return false
+   if(!priority.includes(action)||this.turn!==i)return false
    const b=this.actors[i],s=side(i)
    const manual=!this.bot(i)
    let special=null
@@ -197,7 +210,7 @@ export class Match{
    b.cool=delay+attributes(b,kind).recovery/1000
  }
  launch(i,c,kind,goal,q,serve=false,feeding=false){
-   const {opts:o,decision:d}=this,b=this.actors[i],j=1-i
+   const {opts:o,decision:d}=this,b=this.actors[i]
    const special=this.special=d?.special||null
    const skill=special?b.player:-1,mark={...goal}
    if(special){
@@ -225,7 +238,9 @@ export class Match{
    const params=[c,goal,path,power,risk,budget]
    const f=fly(...params),speed=Math.round(f.speed*3.6)
    this.lastKind=serve?'serve':kind
-   this.fault=f.net?'':fault(f.target,i,serve,this.side)
+   if(this.doubles&&!serve)this.receiver=receiverFor(this,f,i)
+   const j=this.doubles?this.receiver:1-i
+   this.fault=f.net?'':fault(f.target,i,serve,this.side,this.doubles)
    // An ordinary wide shot can still be intercepted. A faulty service or
    // a shuttle falling back on the hitter's own side cannot be returned.
    const invalid=f.net||!!this.fault
@@ -246,10 +261,15 @@ export class Match{
    if(!feeding)recordHit(this,i,kind,f,d)
    this.params=params;this.flight=f;this.ball=f.at(0);this.air=0;this.hitter=i;this.state='flight';this.elapsed=0
    this.delay=this.bot(j)?[.22,.155,.105][o.level]+this.random()*[.07,.065,.06][o.level]:.058
+   if(this.doubles&&this.bot(j))this.delay*=serve?.54:.80
    // A telegraphed overhead allows an earlier split step. Counter players
    // read the wind-up sooner, but still cover the actual distance on foot.
    if(this.bot(j)&&['jump','smash'].includes(kind))this.delay=Math.max(.068,this.delay-(this.actors[j].player===3?.048:.024))
-   this.plan=chooseContact(f,this.actors[j],j,.058)
+   // On a short serve, plan for the actual receiving split step. A bot
+   // cannot intercept as early as a player who is already moving.
+   const shortServe=serve&&kind==='net'&&this.bot(j)
+   this.plan=chooseContact(f,this.actors[j],j,shortServe?this.delay+.035:.058)
+   this.plan.hold=shortServe
    if(feeding&&o.mode==='learn'&&o.feed===4)this.plan.c=f.frames.find(v=>v.t>f.crossing&&v.y<=.52)||this.plan.c
    this.receivable=false;this.actors[j].rushed=this.actors[j].shot?.kind==='miss'&&this.actors[j].cool>0
    if(!this.bot(j)){
@@ -258,10 +278,10 @@ export class Match{
      this.plan.z=s*clamp(s*v.z+.60,.64,7.14)
      if(feeding&&o.mode==='learn'&&o.feed===4){this.plan.x=0;this.plan.z=2.25}
    }
-   this.plan.ignore=!!this.fault||f.net||edge(f);this.failed=false;this.passed=false
+   this.plan.ignore=!!this.fault||f.net||edge(f,this.doubles);this.failed=false;this.passed=false
    this.defense=!this.fault&&!f.net?defenseTicks(kind,this.plan.c.t):0
    this.aiAt=Math.max(this.delay,this.plan.c.t-(.125+this.random()*.17))
-   this.flips=[false,false]
+   this.flips.fill(false)
    if(!this.actors[j].jump&&!this.actors[j].fall)this.actors[j].split=.09
    this.events.push({tick:this.frame,attempt:this.attempt,i,kind:serve?'serve':kind,special,quality,q,speed,goal:f.target,contact:{x:c.x,y:c.y,z:c.z},energy:b.energy,main:b.main,back:b.shot?.back,diff:d?.diff,changed:!!d?.changed})
    if(!feeding)this.emit('hit',{side:i,fatigue:tired(b.energy),kind:serve?'serve':kind,special,denied:d?.denied,quality,q,speed,c,boost,back:b.shot?.back,early:d?.diff>.064,diff:d?.diff,changed:d?.changed})
@@ -294,12 +314,13 @@ export class Match{
  }
 
  decide(i){
-   const c=this.plan?.c,{opts:o,actors,random:r}=this,b=actors[i],opp=actors[1-i]
+   const c=this.plan?.c,{opts:o,actors,random:r}=this,b=actors[i],opp=actors[this.doubles?i^1:1-i]
    const s=side(i),l=o.level
    let action='long',aim={x:r()*.9-.45,y:r()*.85-.55}
    if(this.state==='ready'){
      if(r()<.5)action='touch'
      aim={x:-this.side*(.13+r()*.54),y:action==='touch'?r()*.16-.055:r()*.39-.34}
+     if(this.doubles&&action==='long')aim.y=Math.max(-.12,aim.y)
    }else if(o.mode==='coop'){
      action=this.fmt.prev===2?'touch':'long';aim={x:0,y:.12}
    }else if(this.drill){
@@ -333,7 +354,7 @@ export class Match{
    if(b.energy<.29&&action==='attack'&&c?.y>1.95&&abs(c.z)>2&&r()<.52)action=abs(opp.z)>3.5?'touch':'long'
    if(this.state==='flight'){
      // Aim within a tactical margin. The same dispersion and fault rules apply.
-     aim.x=clamp(aim.x*.736,-.737,.737)
+     aim.x=this.doubles?clamp(aim.x*.88,-.855,.855):clamp(aim.x*.736,-.737,.737)
      aim.y=clamp(aim.y*.57,-.55,.46)
      if(armed(b)&&!this.training&&o.mode!=='coop'&&dist(c,b)<1.06&&
         (b.player!==2||c.y>1.94)){
@@ -351,16 +372,17 @@ export class Match{
  }
  point(winner,why){
    if(this.state!=='flight'&&this.state!=='ready')return false
-   const f=this.flight,net=!!f?.net,out=!!f&&!net&&(!!this.fault||edge(f))
+   const f=this.flight,net=!!f?.net,out=!!f&&!net&&(!!this.fault||edge(f,this.doubles))
    const last=this.hitter,mode=this.opts.mode
-   let w=winner??(net||out?1-last:last)
+   const receiver=this.turn
+   let w=winner??(net||out?1-team(last):team(last))
    if(net||out)this.totals[last].errors++
    this.requests=[];this.round++
    const r=settle(this,w,why||this.fault||(net?'下网':out?'出界':this.failed?'未能到位':'界内落地'))
    // Stars can decide a prediction match against the winner of its last rally.
    const pointWinner=mode==='predict'?w:r.w
    const extra=r.gameOver&&!r.final&&!this.training
-   for(let i=0;i<2;i++){
+   for(let i=0;i<this.actors.length;i++){
      const b=this.actors[i]
      if(!r.recovered)r.recovered=[]
      r.recovered.push(recover(b,extra))
@@ -370,9 +392,9 @@ export class Match{
      }
    }
    this.log.push({seed:this.roundSeed,version:2,set:this.history.length+1-+(r.gameOver&&!this.training&&this.history.length>0),round:this.round,attempt:this.attempt,score:this.score.slice(),w:pointWinner,reason:r.reason,late:this.late,energy:this.actors.map(b=>b.energy),work:this.actors.map(b=>({...b.work})),rackets:this.actors.map(b=>b.main),tick:this.frame})
-   if(!net&&!out&&!why&&!this.bot(1-last))this.miss={i:1-last,text:this.failed?'挥空 · 击球时离球太远':this.receivable?'已到位 · 错过出手时机':'没到位 · 提前向蓝圈移动'}
+   if(!net&&!out&&!why&&!this.bot(receiver))this.miss={i:receiver,text:this.failed?'挥空 · 击球时离球太远':this.receivable?'已到位 · 错过出手时机':'没到位 · 提前向蓝圈移动'}
    this.result={...r,net,out,pointWinner,win:r.w===0}
-   this.server=mode==='predict'?1-this.server:this.training?1:r.w
+   this.server=this.doubles?nextServer(this,r.w):mode==='predict'?1-this.server:this.training?1:r.w
    this.state='point';this.elapsed=0;this.plan=null;this.decision=null
    if(f&&!why)this.emit(net?'net':'land',this.ball)
    this.emit('point',this.result)
@@ -400,16 +422,20 @@ export class Match{
  run(i){
    const b=this.actors[i],s=side(i),k=this.inputs[i]
    if(this.state!=='flight'&&this.state!=='point')return
-   const ai=this.bot(i),goal={x:b.x,z:b.z,stop:this.state==='point'}
+   const ai=this.bot(i)||k.auto===true&&!(k.mx||k.mz||k.KeyA||k.KeyD||k.KeyW||k.KeyS)
+   let goal={x:b.x,z:b.z,stop:this.state==='point'}
    if(ai&&!goal.stop){
-     const chase=i!==this.hitter
+     const chase=i===this.turn
      if(chase&&this.air>=this.delay&&this.plan&&(!this.plan.ignore||this.decision)){
        goal.x=this.plan.x;goal.z=this.plan.z
-     }else if(!chase&&this.flight){
+     }else if(this.doubles)goal=cover(this,i)
+     else if(!chase&&this.flight){
        goal.x=this.flight.target.x*.16
        goal.z=s*(abs(this.flight.target.z)<2.1?2.81:3.56)
-     }else{goal.x=0;goal.z=s*3.46}
+     }else if(!chase||this.bot(i)&&!this.plan.hold){goal.x=0;goal.z=s*3.46}
+     if(this.doubles)goal=avoidPartner(this,i,goal)
    }
+   if(!ai&&k.fine)goal=fineStep(this,i,b,k)||goal
    const mag=move(b,i,goal,k,!ai,step)
    if(mag)this.emit('step',{i,b:{x:b.x,z:b.z},mag})
  }
@@ -422,7 +448,7 @@ export class Match{
    else if(this.defense>0&&--this.defense%3)return
    this.flush()
    this.frame++;this.time+=step;this.elapsed+=step
-   for(let i=0;i<2;i++){
+   for(let i=0;i<this.actors.length;i++){
      const b=this.actors[i],a=b.shot
      b.cool=Math.max(0,b.cool-step);b.split=Math.max(0,b.split-step)
      if(a){
@@ -432,7 +458,7 @@ export class Match{
          debit(b,'stroke',cost);a.recovering-=cost
        }
        if(!a.sounded&&a.time>=-(['jump','smash'].includes(a.kind)?.105:.064)){
-         const split=this.actors[1-i];if(!split.jump&&!split.fall)split.split=.155
+         for(const [j,split] of this.actors.entries())if(team(i)!==team(j)&&!split.jump&&!split.fall)split.split=.155
          a.sounded=true;this.emit('swing',{i,s:{kind:a.kind}})
        }
        b.jump=a.kind==='jump'?.38*clamp(1-((a.time-.015)/.195)**2):0
@@ -455,13 +481,13 @@ export class Match{
          this.emit('hit',{kind:a.kind,side:this.server,feeding:true,c:a.c,speed:Math.round(this.flight.speed*3.6),q:.95})
        }
      }else if(this.bot(this.server)&&this.elapsed>(o.mode==='predict'?3.38:1.04))this.decide(this.server)
-     else if(o.online&&this.elapsed>=12+(o.mode==='predict'&&this.round<6?3:0))this.point(1-this.server,'发球超时')
+     else if(o.online&&this.elapsed>=12+(o.mode==='predict'&&this.round<6?3:0))this.point(1-team(this.server),'发球超时')
    }else if(this.state==='serve'){
      const i=this.server,d=this.decision
      if(this.actors[i].shot.time>=0)this.launch(i,this.service(i),d.action==='touch'?'net':'lift',target(d.action,d.aim,i,true,this.side),.97,true)
    }else if(this.state==='flight'){
      this.air+=step
-     const f=this.flight,i=1-this.hitter
+     const f=this.flight,i=this.turn
      this.ball=f.at(Math.min(this.air,f.end))
      if(!this.fault&&!this.bot(i)&&!this.decision&&this.eta<=this.window&&!this.receivable){
        const c=contactNow(this,i)
