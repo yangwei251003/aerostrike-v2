@@ -106,7 +106,7 @@ test('F14-01 F18-01 F22-01 · full BO3 using manual footwork and three shots, fo
      if(i%6===0)m.keys=m.incoming&&m.air<.17?{}:footwork(m)
      if(m.state==='ready'&&m.server===0)m.press('long')
      if(m.incoming&&!m.decision&&m.eta<=.165){
-       m.aim={x:m.a.x>0?-.91:.91,y:m.a.z<-3.8?.83:-.57}
+       m.aim=m.state==='ready'?{x:-.34*m.side,y:0}:{x:m.a.x>0?-.68:.68,y:m.a.z<-3.8?.33:-.43}
        m.press(['attack','touch','long'][(m.round+m.rally)%3])
      }
      m.tick()
@@ -138,7 +138,7 @@ test('F09-01..02 · all three puzzles can be completed, including a missed chang
    for(let k=0;k<25000&&m.state!=='over';k++){
     m.keys=footwork(m)
     if(m.incoming&&!m.decision&&m.eta<.192){
-      m.aim={x:(m.rally>2?-1:1)*.92,y:0}
+      m.aim={x:(m.rally>2?-1:1)*.71,y:0}
       m.press(m.rally<3?'long':'attack')
     }
     m.tick()

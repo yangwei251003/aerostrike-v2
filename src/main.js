@@ -2,7 +2,8 @@ import {connect,defaultServer} from './online.js'
 import {Remote} from './sync.js'
 import {weekly,challenge,guidance,bestOf} from './formats.js'
 import {actionFor,codeFor,combo,controlsHelp,label,lessonKeys,movementHelp,rebind,restoreBindings,slots} from './controls.js'
-import {contactNow,inReach,lateWindow,specialNames,stroke} from './rules.js'
+import {contactNow,inReach,lateWindow,stroke} from './rules.js'
+import {armed,axis,fault,margin,signatures,specialAction,cutActive} from './tactics.js'
 import {extra,names,validSkin,acquire,safe} from './interface.js'
 import {Match,target,players,shots,rackets,kit,caps,modes} from './game.js'
 import {Replay} from './replay.js'
@@ -30,7 +31,7 @@ const dataKey='aerostrike-v2-manual'
 let old={}
 try{old=JSON.parse(localStorage.getItem(dataKey)||localStorage.getItem('aerostrike-v2'))||{}}catch{}
 const opt={level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
-  help:true,sfx:.9,music:.5,trail:true,quality:1,fov:78,sens:1,...old.opt}
+  cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:1,fov:78,sens:1,...old.opt}
 delete opt.assist
 if(!opt.manualVersion)opt.fov=Math.max(78,opt.fov)
 opt.fov=Number.isFinite(opt.fov)?clamp(opt.fov,60,92):78
@@ -114,7 +115,7 @@ function modal(p){
       range('击球','sfx')+range('场馆','crowd')+range('提示','cue')+range('音乐','music')+range('镜头动感','motion')+range('垂直视角','fov',60,92,1)+range('瞄准灵敏度','sens',60,155)+
       row('画质',btn('quality',['流畅','均衡','精细'][opt.quality],''))+
       '</div><div><h3>操控与提示</h3>'+
-      toggle('临场变线 · 跨区消耗 2 点','feint')+toggle('两次点按蓄力','twoTap')+toggle('单按冲刺 · 松开方向键结束','sticky')+row('球路提示与小地图',btn('helpToggle',opt.help?'开启':'关闭',''))+toggle('球速拖影','trail')+toggle('统一默认外观','plain')+btn('keys','键鼠设置 · 自定义招式')+'</div></div>'+primary('back','完成')
+      toggle('临场变线 · 跨区消耗 2 点','feint')+toggle('两次点按蓄力','twoTap')+toggle('单按冲刺 · 松开方向键结束','sticky')+row('球路提示与小地图',btn('helpToggle',opt.help?'开启':'关闭',''))+toggle('球速拖影','trail')+toggle('绝技第三人称镜头','cinema')+toggle('统一默认外观','plain')+btn('keys','键鼠设置 · 自定义招式')+'</div></div>'+primary('back','完成')
    }else if(p==='pause'){
     tag='TIME OUT';h='暂停'
     body=game?.opts.online?primary('resume','继续 · 比赛仍在进行')+btn('retire','退出比赛'):primary('resume','继续比赛')+(film?.available?btn('playback','回看最近几拍　P'):'')+btn('help','操作指南')+btn('options','比赛设置')+btn('reset','重新开始本场')+btn('home','返回主菜单')
@@ -260,7 +261,7 @@ function playback(){
 }
 function replayTick(dt){
  const f=film.step(dt,(ev,d,s)=>{
-   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1),d.back, (d.side?s.a:s.p).main,d.fatigue);if(d.special)audio.special(d.special,!!d.side);view.impact(d)}
+   if(ev==='hit'){audio.hit(d.kind,d.q,d.side?'ai':'player',clamp((d.c.x-s.p.x)/4,-1,1),d.back, (d.side?s.a:s.p).main,d.fatigue);if(d.special)audio.special(d.special,!!d.side,(d.side?s.a:s.p).player);view.impact(d)}
    if(ev==='swing'&&!d.i)audio.swing(d.s.kind,.72)
    if(ev==='net')audio.net()
    if(ev==='land')audio.land()
@@ -287,19 +288,20 @@ function events(ev,d){
    if(!d.side){pressed='';game.charge=0}
    audio.hit(d.kind,d.q,side(d.side),view.pan(d.c),d.back,game.actors[d.side].main,d.fatigue);view.impact(d)
    if(d.special){
-     audio.special(d.special,!!d.side)
+     const id=game.actors[d.side].player,skill=signatures[id]
+     audio.special(d.special,!!d.side,id)
      if(opt.fx!==4&&opt.motion>0){
        const pulse=el('skillPulse')
-       pulse.dataset.kind=d.special
+       pulse.dataset.kind=d.special;pulse.style.setProperty('--ink',skill.color)
        show('skillPulse',true)
        pulse.getAnimations().forEach(a=>a.cancel())
        pulse.animate([{opacity:.9},{opacity:.58,offset:.32},{opacity:0}],{duration:475,easing:'ease-out',fill:'forwards'})
      }
-     toast((d.side?'对手 · ':'')+specialNames[d.special]+'<small>'+shots[d.kind]+'　× 0.2</small>',.51)
+     toast((d.side?'对手 · ':'')+skill.name+'<small>'+shots[d.kind]+'　× 0.1</small>',.25)
    }
    if(Number.isFinite(d.speed)&&d.speed)html('pace',Number(d.speed)+'<small>KM/H</small>')
    if(!d.side&&!d.feeding){
-     if(!d.special&&d.kind!=='serve')toast((d.back?'反手':'正手')+shots[d.kind]+'<small>'+(d.changed?'变线命中':d.boost>.62?'蓄力命中':d.q>.89?'精准':Math.abs(d.diff)>.064?d.early?'偏早':'偏晚':'伸展回球')+'</small>')
+     if(!d.special&&d.kind!=='serve')toast((d.back?'反手':'正手')+shots[d.kind]+'<small>'+(d.denied?'失衡 · 保留能量':d.changed?'变线命中':d.boost>.62?'蓄力命中':d.q>.89?'精准':Math.abs(d.diff)>.064?d.early?'偏早':'偏晚':'伸展回球')+'</small>')
      flash=opt.motion*(d.kind==='smash'?.65:.13)
      if(!game.opts.online&&opt.motion>0&&!d.special&&d.kind==='jump')slow=.019
    }
@@ -319,41 +321,53 @@ function events(ev,d){
  else if(ev==='hint'&&!d.i)toast(d.text,.65)
 }
 const ctx=$('#map canvas').getContext('2d')
-const toX=x=>128+x*44,toZ=z=>211+z*30.5
+const toX=x=>128+x*34,toZ=z=>211+z*26
 function targets(m){
  const serving=m.state==='ready'&&!m.server||m.state==='serve'&&!m.server
  const showTarget=!m.feeding&&(serving||m.incoming&&!m.failed)
- const focused=usingFocus()&&m.incoming&&m.p.focus>=100
+ const focused=usingFocus()&&m.incoming&&armed(m.p)
  const shot=m.decision?.action||pressed
- const preferred=shot||(focused?'attack':'long')
+ const preferred=shot||(focused?specialAction(m.p.player,'rush'):'long')
  m.aimTarget=showTarget?m.aimFor(preferred,serving):null
- if(showTarget&&!m.decision&&preferred==='attack'&&m.incoming){
+ if(showTarget&&!m.decision&&['attack','drive'].includes(preferred)&&m.incoming){
    const c=contactNow(m)||m.plan.c
-   m.aimTarget=target(preferred,m.aim,0,false,m.side,stroke(preferred,c))
+   const kind=focused&&m.p.player===3&&c.y>=.72?(c.y>2.1?'clear':'drive'):focused&&m.p.player===1&&c.y>=1.94?'clear':stroke(preferred,c)
+   m.aimTarget=target(preferred,m.aim,0,false,m.side,kind)
  }
  m.shortAim=preferred==='touch'
  m.shortTarget=showTarget&&!shot?m.aimFor(focused?'veil':'touch',serving):null
+ m.serviceSide=serving&&!m.feeding?-m.side:0
+ m.aimFault=m.aimTarget?fault(m.aimTarget,0,serving,m.side):''
+ m.shortFault=m.shortTarget?fault(m.shortTarget,0,serving,m.side):''
 }
 function map(){
  const {a,p,ball,flight:f}=game,c=ctx
  c.clearRect(0,0,256,422)
- c.fillStyle='#237465ac';c.fillRect(14,7,228,408)
- c.strokeStyle='#c2d9dc99';c.lineWidth=3;c.strokeRect(14,7,228,408);c.beginPath()
- for(const s of [-1,1]){
-   c.moveTo(14,toZ(1.98*s));c.lineTo(242,toZ(1.98*s));c.moveTo(128,toZ(s*1.98));c.lineTo(128,toZ(s*6.7))
+ c.fillStyle='#237465ac';c.fillRect(toX(-2.59),toZ(-6.7),176,348)
+ if(game.serviceSide){
+   c.fillStyle='#8cff9a88'
+   c.fillRect(128,toZ(-6.7),game.serviceSide*88,26*4.74)
  }
- c.stroke();c.fillStyle='#f2faff';c.fillRect(4,209,248,4)
+ c.strokeStyle='#c2d9dc99';c.lineWidth=3;c.strokeRect(toX(-2.59),toZ(-6.7),176,348);c.beginPath()
+ for(const s of [-1,1]){
+   c.moveTo(40,toZ(1.98*s));c.lineTo(216,toZ(1.98*s));c.moveTo(128,toZ(s*1.98));c.lineTo(128,toZ(s*6.7))
+ }
+ c.stroke();c.fillStyle='#f2faff';c.fillRect(17,209,222,4)
  function dot(v,r,color){
    c.fillStyle=color;c.beginPath();c.arc(toX(v.x),toZ(v.z),r,0,Math.PI*2);c.fill()
  }
- function aimMark(v,short){
+ function aimMark(v,short,invalid){
    if(!v)return
-   c.lineWidth=5;c.strokeStyle=short?'#60ebff':'#e4ff53'
+   c.lineWidth=5;c.strokeStyle=invalid?'#ff604f':short?'#60ebff':'#e4ff53'
    if(short){c.beginPath();c.arc(toX(v.x),toZ(v.z),12,0,Math.PI*2);c.stroke()}
    else c.strokeRect(toX(v.x)-11,toZ(v.z)-11,22,22)
  }
- aimMark(game.aimTarget,game.shortAim)
- aimMark(game.shortTarget,true)
+ aimMark(game.aimTarget,game.shortAim,game.aimFault)
+ aimMark(game.shortTarget,true,game.shortFault)
+ if(game.state==='point'&&f&&!f.net){
+   c.strokeStyle=game.result.out?'#ff6458':'#c7ff67';c.lineWidth=4
+   c.beginPath();c.arc(toX(f.target.x),toZ(f.target.z),10,0,Math.PI*2);c.stroke()
+ }
  if(game.incoming&&!f.net&&!game.failed){
    c.strokeStyle='#88eeff';c.lineWidth=4;c.beginPath()
    c.ellipse(toX(game.plan.x),toZ(game.plan.z),29,21,0,0,Math.PI*2);c.stroke()
@@ -373,24 +387,45 @@ function updateHud(q){
  const tied=m.score[0]===m.score[1],high=Math.max(...m.score),leader=+(m.score[1]>m.score[0])
  text('status',m.drill?'训练累计　'+m.stats.hits+' 次回球':!m.training&&['standard','tour','single','zones'].includes(m.opts.mode)&&high>=m.opts.goal-1&&!m.result?.gameOver?(tied?(high===caps[m.opts.goal]-1?'下一分决胜':'平分'):(leader?'对方':'我方')+(m.games[leader]===m.need-1&&m.need===2?'赛点':'局点')):'')
  html('count',m.rally+'<small>RALLY</small>')
- show('win',point);show('energy',!point&&guide);show('map',guide&&!point)
+ show('win',point);show('energy',!point&&guide);show('map',guide)
  staminaHud(m)
  if(!point&&m.state==='flight'&&m.p.energy<.46&&m.time-lastBreath>2.6+m.p.energy*2&&!m.decision&&m.eta>.28){
     audio.breath(.36+.36*tired(m.p.energy));lastBreath=m.time
  }
- const focus=usingFocus(),full=m.p.focus>=100
+ const focus=usingFocus(),full=armed(m.p),skill=signatures[m.p.player]
  $('#focusBar i').style.transform='scaleX('+m.p.focus/100+')'
  el('energy').classList.toggle('full',full)
  el('energy').classList.toggle('armed',full&&focus)
- text('focusTip',full?key('KeyG')+' + '+key('Mouse0')+' 破风　'+key('KeyG')+' + '+key('Mouse2')+' 落羽':'绝技能量　'+m.p.focus+' / 100')
- if(guide&&!point)map()
- const deep=focus&&full&&m.incoming?'破风':serve&&!m.server&&!m.feeding?'长发':'长球'
- const short=focus&&full&&m.incoming?'落羽':serve&&!m.server&&!m.feeding?'短发':'短球'
+ text('focusTip',skill.name+'　'+(full?key('KeyG')+' + '+key('Mouse0')+' / '+key('Mouse2'):m.p.focus===100?'需要体能 '+skill.stamina:m.p.focus+' / 100'))
+ const cine=cutActive(m)&&opt.cinema!==false
+ show('cinema',cine)
+ el('hud').classList.toggle('film',cine)
+ if(cine){
+   const id=m.actors[m.hitter].player,talent=signatures[id]
+   el('cinema').style.setProperty('--tone',talent.color)
+   $('#cinema strong').textContent=players[id].name+'　'+talent.name
+   $('#cinema small').textContent=(m.hitter?'破解　'+talent.counter:talent.detail)
+ }
+ const grade=m.p.quality
+ show('grade',guide&&!!grade&&!cine)
+ if(grade&&guide)html('grade',(grade.miss?'空挥　':'击球质量　')+'<b>'+grade.total+'</b> / 100'+
+     (grade.gain?'<strong>能量 +'+grade.gain+'</strong>':'')+'<small>触球 '+grade.contact+'　落点 '+grade.placement+'</small>')
+ if(guide)map()
+ const deep=focus&&full&&m.incoming?'强势':serve&&!m.server&&!m.feeding?'长发':'长球'
+ const short=focus&&full&&m.incoming?'轻放':serve&&!m.server&&!m.feeding?'短发':'短球'
+ const both=m.aimFault&&m.aimFault===m.shortFault
+ let call=both?m.aimFault:[m.aimFault?(m.shortAim?short:deep)+' · '+m.aimFault:'',m.shortFault?short+' · '+m.shortFault:''].filter(Boolean).join('　')
+ if(!call&&m.serviceSide)call='发往对面'+(m.serviceSide>0?'右':'左')+'区　·　亮区有效'
+ if(m.state==='flight'&&m.fault)call=(m.hitter?'对手':'我方')+m.fault
+ if(point&&m.flight&&!m.flight.net)call=m.fault&&m.fault!=='出界'?m.fault:margin(m.flight.target)
+ show('lineCall',!!call&&guide&&!cine)
+ text('lineCall',call)
+ el('lineCall').classList.toggle('danger',!!(m.aimFault||m.shortFault||m.fault||point&&m.result.out))
  const k=(slot,txt,cls='')=>'<kbd class="'+cls+'">'+key(slot)+'</kbd> '+txt
  show('guide',!point&&guide)
  if(guide)html('guide',serve&&!m.server&&!m.feeding?'<b>你发球</b>'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+'　·　鼠标控制落点':
   '<kbd>WASD</kbd> 走位'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+k('Space','进攻')+'<kbd>H</kbd> 指南')
- text('mapLabel',m.incoming?'蓝圈 · 接球':'落点')
+ text('mapLabel',point?'落地位置':m.incoming?'蓝圈 · 接球':m.serviceSide?'发球目标':'落点')
  const c=can?contactNow(m):null
  const diveLesson=m.opts.mode==='learn'&&m.opts.feed===4
  const near=can&&c&&(inReach(m.p,c,0)||diveLesson&&Math.hypot(m.p.x-c.x,m.p.z-c.z)<=1.75&&m.p.z>c.z)
@@ -399,23 +434,26 @@ function updateHud(q){
  const prep=serve&&!m.feeding&&!m.server&&!m.lockout
  const winding=!m.failed&&m.decision&&(m.incoming||m.state==='serve'&&!m.server)
  const blocked=m.incoming&&m.flight.net
+ const warn=!m.incoming&&m.state==='flight'&&m.a.shot?.time<0&&['smash','kill','jump'].includes(m.a.shot.kind)
  const late=m.incoming&&!m.decision&&!m.failed&&!can&&!blocked
- show('timing',!point&&(serve||guide&&(can||winding||late||blocked||m.incoming&&m.failed)))
+ show('timing',!point&&(serve||guide&&(can||winding||late||blocked||warn||m.incoming&&m.failed)))
  let tip=''
  if(serve)tip=m.feeding?m.server?'准备接球':'准备防守':m.lockout?'等待预测':prep?'点击发球 · 手动跑位':'准备接发'
  else if(m.incoming&&m.failed)tip='挥空 · 距离不足'
- else if(winding)tip=m.state==='serve'?'发球':(specialNames[m.decision.special]||shots[m.decision.kind])+' · 已引拍'
+ else if(winding)tip=m.state==='serve'?'发球':(m.decision.special?skill.name:shots[m.decision.kind])+' · 已引拍'
+ else if(warn)tip='对手准备下压 · 回中防守'
  else if(blocked)tip='来球未过网'
  else if(late)tip='错过击球点'
  else if(can&&guide){
    if(!c)tip='球已过低'
+   else if(m.p.cool>0)tip='收拍中 · '+Math.ceil(m.p.cool*1000)+' ms'
    else if(!near)tip=direction?'往蓝圈移动　'+direction:'再靠近来球'
-   else if(m.p.cool>0)tip='收拍中'
    else if(pressed)tip=open?(opt.twoTap?'再按一次击球':'松开击球！'):'蓄力 '+Math.round(m.charge*100)+'%'
-   else if(!open)tip='已到位 · 等待来球'
+   else if(!open)tip=m.p.rushed?'空挥后稍等 · 看绿圈':'已到位 · 等待来球'
    else if(m.opts.mode==='learn'&&m.opts.feed===3)tip=eta>=.18?'按 '+key('KeyE')+' 跳杀':'跳杀需再早一点'
    else if(diveLesson)tip=eta>=.18?'按 '+key('KeyF')+' 鱼跃':'鱼跃需再早一点'
-   else if(focus&&full)tip='绝技就绪 · 选择线路'
+   else if(focus&&full)tip=skill.name+' · 选择线路'
+   else if(m.defense>0)tip='接杀　'+key('Mouse2')+' 挡球'
    else tip=eta<0?'快救球！':sweet?'现在击球！':c.y>=1.94?'高球 · 可进攻':'可以回球'
  }
  text('tip',tip)
@@ -455,21 +493,27 @@ function cancelHold(){
 }
 function begin(action,code){
  if(!game||scene!=='play'||pane||game.opts.online&&netFrozen||!action)return
- if(action==='focus'){if(game.incoming&&game.p.focus<100)toast('能量未满 · 普通回球');return}
+ if(action==='focus'){if(game.incoming&&!armed(game.p))toast(game.p.focus<100?'能量未满 · 普通回球':'体能不足 · 普通回球');return}
  if(action==='swap'){if(game.state==='point')game.swap(0);else toast('分间才能换拍');return}
  if(action==='flip'){
    if(game.incoming&&game.eta>.08)game.flip(0)
    else toast('来球时提前换握')
    return
  }
- if(game.state==='point'||game.decision||game.failed)return
+ if(game.state==='point'||game.state==='serve'||game.incoming&&(game.decision||game.failed))return
+ if(game.state==='flight'&&game.p.cool>0){toast('收拍中 · 稍后出手',.27);return}
+ if(game.state==='flight'&&game.hitter===0){
+   if(game.opts.online)game.send('whiff')
+   else game.whiff(0,'未到接球回合')
+   return
+ }
  if(game.state==='ready'){
    if(game.feeding||game.server||game.lockout)return
    if(!['long','touch','attack'].includes(action)){toast('请用长球或短球发球');return}
  }else if(!game.incoming)return
  if(opt.twoTap&&pressed===action){end(source,true);return}
  if(pressed)cancelHold()
- const choice=combo(action,game.incoming&&usingFocus()&&game.p.focus>=100)
+ const choice=combo(action,game.incoming&&usingFocus()&&armed(game.p))
  if(['long','touch','attack'].includes(choice)&&game.incoming&&game.eta>game.window){
    game.send?.('hold',{action})
    pressed=action;heldSince=game.time;source=code;return
@@ -479,17 +523,13 @@ function begin(action,code){
 function end(code,force=false){
  if(opt.twoTap&&!force||source!==code||!pressed)return
  if(game?.incoming&&scene==='play'&&!pane){
-    if(game.eta>game.window+.10){toast('太早 · 继续按住可蓄力',.48);cancelHold();return}
-    submit(combo(pressed,usingFocus()&&game.p.focus>=100),game.charge)
+    submit(combo(pressed,usingFocus()&&armed(game.p)),game.charge)
  }
  if(game)game.charge=0
  pressed=source=''
 }
 function submit(action,charge=0){
- if(game.incoming){
-   if(game.eta>game.window+.10){toast('出手太早 · 等球靠近',.45);return}
-   if(game.eta < -lateWindow||game.flight.net){toast('错过击球点',.45);return}
- }
+ if(game.incoming&&(game.flight.net||game.p.cool>0)){cancelHold();return}
  if(game.opts.online)game.press(action)
  else game.request(action,charge)
 }
@@ -561,9 +601,9 @@ function cmd(o){
    const k=o.slice(0,-1)
    opt[k]=Number(o.slice(k.length));sync();save();if(k==='goal')back();else modal('level')
  }else if(o==='expand'){
-   const request=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
-   request?.catch(()=>{})
- }else if(['quality','trail','helpToggle','twoTap','sticky','feint','plain'].includes(o)){
+   if(document.activeElement?.dataset.op==='expand')document.activeElement.blur()
+   toggleFullscreen()
+ }else if(['quality','trail','cinema','helpToggle','twoTap','sticky','feint','plain'].includes(o)){
    if(o==='quality'){
      opt.quality=(opt.quality+1)%3;view?.resize(opt.quality)
    }else{
@@ -587,7 +627,7 @@ document.addEventListener('pointerover',e=>{if(e.target.matches('button'))audio.
 document.addEventListener('pointerdown',()=>audio.unlock(),{capture:true})
 court.addEventListener('contextmenu',e=>e.preventDefault())
 function pointer(e){
- if(scene==='play'&&e.pointerType!=='touch')aim((e.clientX/innerWidth-.5)*2.62*opt.sens,(e.clientY/innerHeight-.5)*2.5*opt.sens)
+ if(scene==='play'&&e.pointerType!=='touch')aim(axis(2*e.clientX/innerWidth-1,opt.sens),axis(2*e.clientY/innerHeight-1,opt.sens))
 }
 court.addEventListener('pointermove',pointer)
 court.addEventListener('mousedown',e=>{
@@ -671,6 +711,23 @@ window.addEventListener('keyup',e=>{
  k[e.code]=false
  if(opt.sticky&&!k.KeyW&&!k.KeyS&&!k.KeyA&&!k.KeyD)k.ShiftLeft=k.ShiftRight=false
  sendMovement(e.code)
+})
+let fullTimer
+async function toggleFullscreen(){
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen()
+ }catch{
+   text('fullHint','浏览器未允许网页全屏，可按 F11 切换')
+   show('fullHint',true);clearTimeout(fullTimer);fullTimer=setTimeout(()=>show('fullHint',false),3100)
+ }
+}
+document.addEventListener('fullscreenchange',()=>{
+ const title=document.fullscreenElement?'退出全屏':'全屏'
+ for(const b of document.querySelectorAll('[data-op=expand]')){
+   b.setAttribute('aria-label',title);b.title=title+' U'
+ }
+ view?.resize(opt.quality)
 })
 window.addEventListener('resize',()=>view?.resize(opt.quality))
 window.addEventListener('blur',()=>{if(scene==='replay')endReplay();if(scene==='play'&&!__TEST__){if(game.opts.online){release();game.send('release')}else pause()}})

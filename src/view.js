@@ -8,6 +8,8 @@ import {makeImpact,makeWake} from './impact.js'
 import wing from './art/wing.png'
 import arena from './arena.png'
 import {mix,clamp} from './flight.js'
+import {rate} from './tactics.js'
+import {cinematic} from './cinematic.js'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const {PI,sin,abs,cos,atan2,hypot}=Math
@@ -117,7 +119,14 @@ export async function createView(canvas){
  const sight=marker(.264,.332,0xe4ff53,.98,4),soft=marker(.24,.32,0x5bf4ff,.98)
  sight.rotation.z=PI/4
  const stand=marker(.57,.61,0x86ebff,.84),pad=marker(0,.57,0x59caff,.19)
- const shadows=venue(scene,tex),rival=createRival(scene,print),arms=createArms(scene,camera),bird=shuttle(scene)
+ const hands=new T.Group()
+ scene.add(hands)
+ const shadows=venue(scene,tex),rival=createRival(scene,print),arms=createArms(hands,camera),bird=shuttle(scene)
+ const third=cinematic(scene,marker,print)
+ const zone=new T.Mesh(new T.PlaneGeometry(2.59,4.74),new T.MeshBasicMaterial({color:0x98ffaf,transparent:true,opacity:.17,depthWrite:false}))
+ zone.rotation.x=-PI/2;scene.add(zone)
+ const mark=marker(.071,.096,0xffda64,1),centre=marker(0,.024,0xffffff,1)
+ let previousCut=false
  const stadium=scene.getObjectByName('End change')
  const ground=new T.Mesh(new T.PlaneGeometry(11,20),new T.ShadowMaterial({opacity:.3,transparent:true,depthWrite:false}))
  ground.rotation.x=-PI/2;ground.receiveShadow=true;ground.position.set(0,.003,0);scene.add(ground)
@@ -143,7 +152,7 @@ export async function createView(canvas){
    return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1&&v.z>0}
  }
  function draw(m,opt,elapsed,reset=false){
-   const wall=Math.min(.06,elapsed),dt=m.slow>0?wall*.20:wall,t=m.time,b=m.p,a=m.a
+   const wall=Math.min(.06,elapsed),dt=wall/rate(m),t=m.time,b=m.p,a=m.a
    const prep=m.state==='ready'&&!m.feeding,serve=m.state==='serve'
    stadium.rotation.y=(m.ends||0)*PI
    const go=m.state==='flight'
@@ -188,16 +197,30 @@ export async function createView(canvas){
    roll=mix(roll,-b.vx*.0047*motion,ease(9))
    camera.rotation.set(pitch+(kick*.048+ring*.012)*motion,yaw,roll+kick*.013*motion+fall*.076*motion,'YXZ')
    fov=mix(fov,Math.min(98,opt.fov+motion*(speed*.24+kick*1.7)+(camera.aspect<1.25?5:0)),ease(16))
-   camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+   camera.fov=fov
+   const cut=third(m,opt,camera,dt,reset)
+   hands.visible=!cut
+   camera.updateProjectionMatrix();camera.updateMatrixWorld()
    rival.update({...a,dt,t,reset,ball:q,contact:a.shot?.contact})
    const power=m.decision?clamp(.63+m.power*.37):m.charge||0
    const shot=b.shot&&go&&m.hitter===0&&m.air===0?{...b.shot,time:0}:b.shot
-   arms.update({...b,skin:finish(b.skin,opt.plain),suit:opt.plain?0:b.suit,shot,lean,reset,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
+   if(!cut)arms.update({...b,skin:finish(b.skin,opt.plain),suit:opt.plain?0:b.suit,shot,lean,reset:reset||previousCut,dt,t,ball:q,ready:prep&&!m.server,power,handed:1,aimX:m.aim.x})
    const deep=!m.shortAim&&m.aimTarget,short=m.shortAim?m.aimTarget:m.shortTarget
-   sight.visible=!!deep;soft.visible=!!short
+   previousCut=cut
+   sight.visible=!!deep&&!cut;soft.visible=!!short&&!cut
+   sight.material.color.setHex(m.aimFault?0xff5c51:0xe4ff53)
+   soft.material.color.setHex((m.shortAim?m.aimFault:m.shortFault)?0xff5c51:0x5bf4ff)
+   zone.visible=!!m.serviceSide
+   if(zone.visible)zone.position.set(m.serviceSide*1.295,.011,-4.33)
+   mark.visible=centre.visible=!!(m.state==='point'&&m.flight&&!m.flight.net)
+   if(mark.visible){
+     const spot=m.flight.target
+     mark.position.set(spot.x,.023,spot.z);centre.position.copy(mark.position)
+     mark.material.color.setHex(m.result?.out?0xff5c51:0xe4ff53)
+   }
    if(deep)sight.position.set(deep.x,.015,deep.z)
    if(short)soft.position.set(short.x,.015,short.z)
-   stand.visible=pad.visible=!!(go&&opt.help&&m.incoming&&!m.flight.net&&!m.failed)
+   stand.visible=pad.visible=!!(go&&!cut&&opt.help&&m.incoming&&!m.flight.net&&!m.failed)
    if(stand.visible){
      stand.position.set(m.plan.x,.016,m.plan.z)
      pad.position.copy(stand.position)

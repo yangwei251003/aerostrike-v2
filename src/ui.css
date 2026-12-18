@@ -293,3 +293,23 @@ section .keyactions button{margin:0}
 @media(max-width:1050px){#guide{font-size:.78rem}#guide kbd{margin-left:.35rem}}
 @media(max-width:960px){#guide{bottom:4%;max-width:45vw;left:56%;padding:.45rem}#timing{bottom:16%}#message{bottom:26%}#energy{min-width:0;font-size:.8rem}#energy em{display:none}}
 @media(max-width:700px){#guide{display:none}#timing{bottom:22%}#message{bottom:32%}#energy{left:2%;bottom:2%}.keygrid{column-gap:.55rem}.keyslot{font-size:.85rem}.keyslot kbd{min-width:3.1rem}}
+
+.talent{padding:.55rem .8rem;line-height:1.55;color:#c2d3e4;font-size:.82rem;border-left:.19rem solid var(--tone);background:#92ccd90c}
+.talent b{color:var(--tone)}
+#grade,#lineCall,#cinema,#fullHint{position:absolute;white-space:nowrap;background:#06182ae8;border:1px solid #deffff27;border-radius:.55rem;padding:.54rem .82rem;font-size:.85rem;font-weight:600}
+#grade{right:2.7%;top:calc(3.6% + 3.3rem);color:#bacfdf;font-variant-numeric:tabular-nums}
+#grade b{font:1.4rem var(--n);color:white}
+#grade small{display:block;color:#c1d4e8;font-size:.82rem;line-height:1.65}
+#grade strong{margin-left:.95rem;color:var(--lime)}
+#lineCall,#cinema,#fullHint{top:5%;left:50%;transform:translateX(-50%);text-align:center}
+#lineCall{color:#97f6cd;letter-spacing:.04em}
+#lineCall.danger{background:#3d1419ec;border-color:#ff665f8c;color:#ffc5b8}
+#fullHint{z-index:50;top:18%}
+#cinema{top:9%;left:4%;transform:none;text-align:left;background:linear-gradient(90deg,#06162bee 12%,#06162bb8 68%,#04152800);padding:.61rem 3.25rem .65rem 1.08rem;border:0;border-left:.22rem solid var(--tone);border-radius:0}
+#cinema strong{font-weight:900;letter-spacing:.16em;color:var(--tone);font-size:1.73rem}
+#cinema small{display:block;margin-top:.16rem;font-size:.95rem;color:white}
+#hud.film:before{box-shadow:inset 0 5vh #030914,inset 0 -5vh #030914}
+#hud.film :is(#board,#guide,#energy,#map,#ret,#top,#timing,#offscreen,#message,#flash){visibility:hidden}
+#hud.film #skillPulse{mix-blend-mode:screen}
+#hud #map{width:min(10vw,14.5vh)}
+@media(max-width:800px){#grade{font-size:.75rem;top:11%;right:2%}#grade strong{margin-left:.4rem}#lineCall{top:25%;font-size:.75rem}#cinema{padding:.75rem 2rem}#cinema strong{font-size:1.24rem}}

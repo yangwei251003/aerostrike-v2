@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sparks} from './atelier.js'
 import {clamp} from './flight.js'
+import {signatures} from './tactics.js'
 
 // Open arcs around an empty centre. The effect never determines the hit,
 // advances the game clock, or covers a shuttle that has not been struck yet.
@@ -77,7 +78,7 @@ export function makeWake(scene){
    ribbon.visible=!!(enabled&&m.special&&m.state==='flight'&&m.flight&&m.air<.56)
    if(!ribbon.visible)return
    const fast=m.special==='rush'
-   ink.color.setHex(fast?0xffb332:0x3addff)
+   ink.color.set(signatures[(m.hitter?m.a:m.p).player].color)
    ink.opacity=.86*clamp((.56-m.air)/.22)
    const trail=Math.min(m.air,fast?.067:.14)
    for(let j=0;j<=n;j++){

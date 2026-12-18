@@ -53,7 +53,7 @@ test('F04-01/03/04/05 · mirrored flight, input ownership, sequence, manual over
  const {send,r,players,wait}=setup(),m=r.m
  send(1,'hit',{action:'touch',seq:10})
  eq(m.state,'ready')
- send(0,'hit',{action:'long',aim:{x:.23,y:-.44}})
+ send(0,'hit',{action:'long',aim:{x:-.23,y:-.44}})
  send(0,'hit',{action:'long',seq:1})
  send(1,'hit',{action:'long',attempt:0})
  eq(r.invalid.map(e=>e.why),['seat','sequence','stale'])

@@ -85,7 +85,7 @@ test('play out complete seeded matches from love all, without score overrides',t
    for(let n=0;n<190000&&m.state!=='over';n++){
      m.keys=footwork(m)
      if(m.state==='ready'&&!m.server||m.incoming&&!m.decision&&m.eta<=.182){
-       m.aim={x:(m.a.x>0?-1:1)*.87,y:r()-.56}
+       m.aim=m.state==='ready'?{x:-m.side*.37,y:0}:{x:(m.a.x>0?-1:1)*.68,y:r()-.56}
        m.press(r()<.33?'long':r()<.56?'attack':'touch')
      }
      m.tick()

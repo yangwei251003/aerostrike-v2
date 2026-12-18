@@ -1,7 +1,7 @@
 import {fly,clamp} from './flight.js'
-import {players,side,hand,stroke,slowFactor,lateWindow,inReach,contactNow} from './rules.js'
-import {target} from './game.js'
-export const protocol=3
+import {players,side,hand,stroke,lateWindow,inReach,contactNow} from './rules.js'
+import {target,rate,specialAction,armed} from './tactics.js'
+export const protocol=4
 function vec(v,s){
  if(!v)return null
  const p={x:s*v.x,y:v.y,z:s*v.z}
@@ -24,14 +24,14 @@ export function perspective(m,i,full=false){
  actors[1].energy=approx(actors[1].energy)
  const response={
    time,frame,state,round,attempt,elapsed,air,rally,side:parity,ends:ends^i,feeding:m.feeding,need,failed,server:m.server^i,hitter:m.hitter^i,
-   slow:m.slow,special:m.special,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
+   slow:m.slow,special:m.special,defense:m.defense,fault:m.fault,lastKind:m.lastKind,miss:m.miss?.i===i?{i:0,text:m.miss.text}:null,
    opts:{mode:m.opts.mode,assist:false,online:true,goal:m.opts.goal,level:0},
    ball:vec(m.ball,s),actors,score:coop?m.score.slice():pair(m.score),games:pair(m.games),history:m.history.map(pair),stats:m.totals[i],
    pointTime:m.pointTime,lockout:m.lockout,switches:[m.switches[i]],confirm:pair(m.confirm),
    fmt:{left:pair(left),stars:pair(stars),tiles:tiles.map(v=>v<0?v:v^i),guess:m.server!==i?guess:0,transfers:pair(transfers),chain,change,attacks,last},
    plan:m.plan?{c:vec(m.plan.c,s),x:s*m.plan.x,z:s*m.plan.z}:null,
    result:m.result?{...m.result,...ownRecovery(m.result,i),pointWinner:coop?m.result.pointWinner:m.result.pointWinner^i,w:coop?m.result.w:m.result.w^i,win:coop?m.result.win:m.result.w===i}:null,
-   decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:.4
+   decision:own?m.decision:null,flipped:m.flips[i],power:own?m.power:0,window:own?m.window:.4
  }
  if(m.state==='over')response.log=review(m,i)
  if(full&&m.flight){
@@ -63,6 +63,7 @@ export class Remote {
  constructor(send){this.send=send;this.keys={};this.aim={x:0,y:0};this.charge=0;this.speed=1;this.frame=-1;this.log=[]}
  apply(data){
    if(data.frame<this.frame)return false
+   if(data.attempt!==this.attempt&&data.state==='ready'&&data.server===0)this.aim={x:-data.side*.37,y:0}
    const v=this.predicted
    if(v&&(v.attempt!==data.attempt||v.rally!==data.rally||data.ack>=v.seq||data.decision||data.failed||data.state==='point'))this.predicted=null
    if(this.predicted)data.actors[0].shot={...v.shot,time:Math.min(-.024,v.shot.time+data.time-v.at)}
@@ -84,7 +85,7 @@ export class Remote {
  }
  advance(dt){
    if(this.age>.06)return
-   this.age+=dt;if(this.slow>0)dt/=slowFactor
+   this.age+=dt;dt/=rate(this)
    this.time+=dt;this.elapsed+=dt
    if(this.predicted&&this.p.shot)this.p.shot.time=Math.min(-.024,this.p.shot.time+dt)
    if(this.state!=='flight'||!this.flight)return
@@ -92,18 +93,18 @@ export class Remote {
    this.ball=this.flight.at(this.air)
    for(const a of this.actors){a.x+=a.vx*dt;a.z+=a.vz*dt;if(a.shot&&!(a===this.p&&this.predicted))a.shot.time+=dt}
  }
- get incoming(){return this.state==='flight'&&this.hitter===1}
+ get incoming(){return this.state==='flight'&&this.hitter===1&&!this.fault}
  get eta(){return this.plan?this.plan.c.t-this.air:10}
  aimFor(action,serve){return target(this.decision?.special||action,this.decision?.aim||this.aim,0,serve,this.side,this.decision?.kind)}
  press(action){
    if(this.predicted||this.decision)return
    const serve=this.state==='ready'&&!this.server&&!this.lockout
-   if(!serve&&(!this.incoming||this.failed||this.eta>this.window+.1||this.eta < -lateWindow))return
+   if(!serve&&(!this.incoming||this.failed||this.p.cool>0))return
    if(serve&&!['long','touch','attack'].includes(action))return
    const c=serve?{x:this.p.x+.08,y:1.1,z:this.p.z-.73}:action==='dive'?this.plan.c:contactNow(this)
-   if(!c)return false
+   if(!c||!serve&&(this.eta>this.window+.1||this.eta < -lateWindow)){this.send('hit',{action,aim:this.aim});return false}
    const dx=c.x-this.p.x,dz=this.p.z-c.z,d=Math.hypot(dx,dz)
-   const normal=action==='rush'?(this.p.focus>=100?'attack':'long'):action==='veil'?'touch':action
+   const normal=['rush','veil'].includes(action)?armed(this.p)?specialAction(this.p.player,action):action==='veil'?'touch':'long':action
    const kind=serve?'serve':stroke(normal,c,{eta:this.eta,energy:this.p.energy*100,d,depth:this.p.z,forward:dz>0,fit:inReach(this.p,c,0)})
    const seq=this.send('hit',{action,aim:this.aim})
    if(!kind||!seq||this.p.cool>0)return

@@ -1,3 +1,4 @@
+import {signatures} from './tactics.js'
 import {players,rackets,specs} from './rules.js'
 import {profiles,tired} from './endurance.js'
 import {catalog,swatch,demos} from './atelier.js'
@@ -14,11 +15,12 @@ function stage(name,action,athlete=true){
 const grid=(cls,list)=>'<div class="'+cls+'">'+list.join('')+'</div>'
 const selected=ok=>ok?' selected':''
 export function squad(o){
- const p=players[o.player],f=profiles[o.player]
+ const p=players[o.player],f=profiles[o.player],skill=signatures[o.player]
  const choices=players.map((v,i)=>button('player-'+i,'<i style="--paint:'+v.color+'"></i><b>'+v.name+'</b><small>'+v.style+'</small>','pro'+selected(o.player===i)))
  const bats=['main','reserve'].map((k,j)=>'<div class="slot"><h3>'+(j?'备用拍':'首发拍')+'</h3>'+grid('frames',rackets.map((r,i)=>button(k+'-'+i,r,selected(o[k]===i))))+'<small>'+specs[o[k]]+'</small></div>')
  return ['LINEUP','球员与装备','<div class="showroom">'+stage(p.name+'　/　'+rackets[o.main],'试挥')+'<div class="control">'+grid('pros',choices)+
   '<div class="traits"><p>'+p.info+'</p><div>'+be('+'+f.rest,'每分恢复')+'</div><div>'+be('+'+f.interval,'局间额外')+'</div><div>'+be(f.label,'体能特点')+'</div></div>'+
+  '<div class="talent" style="--tone:'+skill.color+'"><b>'+skill.name+'　体能 ≥ '+skill.stamina+'</b>　'+skill.detail+'<br>破解　'+skill.counter+'</div>'+
   bats.join('')+button('wear',icon('cube')+'打开 3D 工坊','soft')+button('back','确认阵容 '+icon('next'),'primary')+'</div></div>']
 }
 export function workshop(o,d,tab,rec,room){
@@ -76,8 +78,8 @@ export function breakdown(z){
 
 export function pointReason(reason,w){
  const side=w===0?'对手':'我方'
- if(!/^(未能到位|界内落地|下网|出界|发球超时)(　|$)/.test(reason))return reason
- return reason.replace(/^(未能到位|界内落地|下网|出界|发球超时)/,s=>{
+ if(!/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球超时)(　|$)/.test(reason))return reason
+ return reason.replace(/^(未能到位|界内落地|下网|未过网|出界|发球错区|发球过短|发球超时)/,s=>{
    if(s==='界内落地')return (w===0?'我方':'对手')+'击球落在界内'
    return side+s
  })

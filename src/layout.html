@@ -84,8 +84,11 @@
   </div>
   <div id="top">
     <div id="stats"><span id="pace"></span><span id="count"></span></div>
+    <button data-op="expand" title="全屏 U" aria-label="全屏"><svg><use href="#expand"/></svg></button>
     <button data-op="pause" title="暂停 Esc" aria-label="暂停"><svg><use href="#stop"/></svg></button>
   </div>
+  <div id="cinema" hidden><strong></strong><small></small></div>
+  <div id="grade" hidden></div><div id="lineCall" hidden></div>
   <div id="ret"></div>
   <div id="flash"></div>
   <div id="skillPulse" hidden><span></span></div>
@@ -97,6 +100,7 @@
   <div id="guide"></div>
   <div id="map"><canvas width="256" height="422"></canvas><span id="mapLabel">落点</span></div>
 </div>
+<div id="fullHint" role="status" hidden></div>
 <div id="connect" hidden></div><div id="replay" hidden><em>REPLAY　/　0.52 ×</em><button data-op="endReplay">退出慢放　<kbd>Esc</kbd></button><div></div></div>
 <div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle"></section></div>
 <div id="loading" hidden>正在进入球馆</div>

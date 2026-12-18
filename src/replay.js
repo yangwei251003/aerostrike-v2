@@ -11,7 +11,7 @@ export class Replay {
     if(m.state==='ready'||m.state==='over'||m.state==='point'&&m.elapsed>.49)return
     const {time,ball,flight,server,hitter,air,elapsed,state,power,incoming,charge,eta}=m
     const s={time,ball,flight,server,hitter,air,elapsed,state,power,incoming,charge,eta,
-     opts:m.opts,special:m.special,ends:m.ends,feeding:m.feeding,aim:m.aim,plan:m.plan?{...m.plan}:null,decision:m.decision,
+     opts:m.opts,special:m.special,slow:m.slow,defense:m.defense,fault:m.fault,lastKind:m.lastKind,ends:m.ends,feeding:m.feeding,aim:m.aim,plan:m.plan?{...m.plan}:null,decision:m.decision,
      p:actor(m.p),a:actor(m.a),events:this.events}
     this.events=[]
     this.frames[this.index%limit]=s;this.index++

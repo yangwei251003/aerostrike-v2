@@ -355,10 +355,12 @@ export function createAudio() {
     soften(smash ? -7 : -3.1, smash ? 0.41 : 0.243);
   }
 
-  function special(name,far=false){
+  function special(name,far=false,player=0){
     if(!onCourt()||!gate('special',.15))return
     const level=far?-24:-19
-    soften(-8,.46)
+    soften(-8,.56)
+    const chord=[[554,830,1109],[1175,1568,2349],[110,165,82],[740,493,988]][player]
+    chord.forEach((hz,n)=>note(hz,.23,level-5-n*2,.08*n,hz*(player===2?.52:1.014),actions))
     if(name==='rush'){
       note(196,.28,level,0,49,actions)
       note(392,.12,level-4,.045,83,actions)

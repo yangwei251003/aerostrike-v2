@@ -21,17 +21,31 @@ function advance(L,n,y,v,s,bake) {
 }
 // Constrain the ball to a target using the low or high arc. Fast shots
 // may be blocked by the tape; when possible the player increases the loft.
+// A misdirected shot can fall on this side. There is no net crossing
+// to solve in that case. Keep a finite vertical flight even at zero range.
+function ownSide(a,b,kind){
+ const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
+ const end=.25+Math.sqrt(d*.086)+.09*a.y,vy=(.022-a.y)/end+g*end/2
+ const at=t=>{
+   t=clamp(t,0,end)
+   const u=t/end,v=u*(1.32-.32*u),k=(1.32-.64*u)/end
+   return {x:a.x+dx*v,y:a.y+t*(vy-g*t/2),z:a.z+dz*v,t,vx:dx*k,vy:vy-g*t,vz:dz*k}
+ }
+ const frames=Array.from({length:73},(_,j)=>at(end*j/72))
+ return {at,frames,speed:Math.hypot(vy,d*1.32/end),net:false,crossing:end,end,target:b,kind,ny:0}
+}
 export function fly(start,target,kind,power=1,risk=0,budget=Infinity) {
+  if(start.z*target.z>=0)return ownSide(start,target,kind)
   const dx=target.x-start.x,dz=target.z-start.z,D=Math.hypot(dx,dz)
   const X=dx/D,Z=dz/D,S=-start.z/Z,N=Math.max(60,Math.ceil(D*14))
   const high=kind==='lift'||kind==='clear',soft=kind==='net'||kind==='drop'
-  let slope=high? Math.min((kind==='lift'?1.92:1.55)-power*.39, Math.max(.47,2.57-D*.134)) : soft?.03:-.35
+  let slope=high? Math.min((kind==='lift'?1.92:1.55)-power*.39, Math.max(.47,2.57-D*.134)) : kind==='punch'?.115:kind==='push'?.19:soft?.03:-.35
   const cap=Math.min(budget,kind==='smash'?46+power*56:kind==='drive'?22+power*23:high?86:45)
   const tape=height(start.x+S*X)+.033
   let velocity,ny
   function solve(p) {
     let a=.6,b=cap/Math.sqrt(1+p*p)
-    for(let i=0;i<16;i++){
+    for(let i=0;i<19;i++){
       const v=(a+b)*.5
       if(advance(D,N,start.y,v,p)<.022)a=v;else b=v
     }
@@ -44,25 +58,25 @@ export function fly(start,target,kind,power=1,risk=0,budget=Infinity) {
   // Too steep an angle can put the target beyond the asymptote at any
   // permitted speed. Search a feasible arc before solving for net height.
   const mid=clamp(.72-D*.029,.28,.69)
-  if(ground<.015&&slope>mid){
+  if(ground<.02195&&slope>mid){
     let lo=mid,hi=slope
     for(let i=0;i<10;i++){
       const p=(lo+hi)/2
-      if(solve(p)>=.015)lo=p;else hi=p
+      if(solve(p)>=.02195)lo=p;else hi=p
     }
     slope=lo;ground=solve(slope)
   }
-  if(ground<.015||ny<tape+gap){
+  if(ground<.02195||ny<tape+gap){
     let a=slope,b=Math.max(slope+.02,Math.min(2.7,(tape+gap-start.y)/S+.96,Math.max(mid,2.8-.153*D)))
-    while(b>mid&&solve(b)<.015)b=Math.max(mid,b-.08)
-    if(solve(b)<.015) {
+    while(b>mid&&solve(b)<.02195)b=Math.max(mid,b-.08)
+    if(solve(b)<.02195) {
       // Back off an unreachable target along the same line.
       if(D>S+.44)return fly(start,{x:target.x-X*.34,z:target.z-Z*.34},kind,power,risk,budget)
       velocity=cap;slope=mid;solve(mid)
     }
     for(let i=0;i<12;i++){
       const h=(a+b)*.5
-      if(solve(h)<.015||ny<tape+gap)a=h;else b=h
+      if(solve(h)<.02195||ny<tape+gap)a=h;else b=h
     }
     slope=b;solve(slope)
   }

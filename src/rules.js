@@ -1,15 +1,17 @@
 import {clamp,height} from './flight.js'
+import {outside,aimWidth} from './tactics.js'
+export {slowTicks,slowFactor} from './tactics.js'
 import {debit,motionCost,load,tired,fitness,cost} from './endurance.js'
 export {cost}
 export const players=[
- {name:'林澈',style:'拉吊',info:'高远、吊球偏差 −6% · 扑网收拍 +5%',color:'#61dfb9'},
- {name:'陆川',style:'控网',info:'搓挡偏差 −6% · 高远速度上限 −3%',color:'#74cfff'},
- {name:'韩朔',style:'强攻',info:'杀球上限 +3% · 杀球收拍 +5%',color:'#ff9674'},
- {name:'许遥',style:'防反',info:'抽挡收拍 −5% · 跳杀上限 −3%',color:'#cdc3ff'}]
+ {name:'林澈',style:'拉吊',info:'高远、吊球偏差 −8% · 收拍 −4%',color:'#61dfb9'},
+ {name:'陆川',style:'控网',info:'搓挡偏差 −8% · 收拍 −6%',color:'#74cfff'},
+ {name:'韩朔',style:'强攻',info:'杀球上限 +2% · 杀球收拍 +7%',color:'#ff9674'},
+ {name:'许遥',style:'防反',info:'抽挡收拍 −7% · 抽挡偏差 −5%',color:'#cdc3ff'}]
 export const rackets=['均衡','疾风','重锋','细弦']
 export const specs=['标准挥重 · 全面稳定','抽扑收拍 −5% · 高远与杀球速度 −3%','杀球速度 +3% · 抽扑收拍 +5%','搓吊挡偏差 −6% · 平抽速度 −3%']
 export const shots={serve:'发球',clear:'高远',lift:'挑球',drop:'吊球',net:'搓球',drive:'平抽',smash:'杀球',jump:'跳杀',kill:'扑网',dive:'鱼跃',block:'挡救',miss:'挥空'}
-const recovery={serve:200,net:180,block:260,lift:240,drop:250,clear:300,drive:150,kill:220,smash:320,jump:520,dive:1020}
+const recovery={miss:185,serve:200,net:180,block:260,lift:240,drop:250,clear:300,drive:150,kill:220,smash:320,jump:520,dive:1020}
 export const caps={5:9,11:20,15:21,21:30}
 export const won=(x,y,g=15)=>x>=g&&(x-y>=2||x>=caps[g])
 export const modes={single:'快速对战',standard:'标准比赛',tour:'巡回挑战',drill:'专项训练',zones:'空当争夺',duel:'攻守轮换',predict:'隐藏意图',coop:'双人接力',week:'每周战术题',learn:'新手课堂'}
@@ -20,10 +22,10 @@ export function attributes({player:p,main:r,energy},k){
  const f=fitness(energy)
  const heavy=k==='jump'||k==='smash',touch=k==='net'||k==='block',flat=k==='drive',fast=flat||k==='kill'
  let speed=0,spread=0,delay=0
- if(p===0){if(k==='clear'||k==='drop')spread-=6;if(k==='kill')delay+=5}
- if(p===1){if(touch)spread-=6;if(k==='clear')speed-=3}
- if(p===2&&heavy){speed+=3;delay+=5}
- if(p===3){if(flat||k==='block')delay-=5;if(k==='jump')speed-=3}
+ if(p===0&&(k==='clear'||k==='drop')){spread-=8;delay-=4}
+ if(p===1&&touch){spread-=8;delay-=6}
+ if(p===2&&heavy){speed+=2;delay+=7}
+ if(p===3&&(flat||k==='block')){delay-=7;spread-=5}
  if(r===1){if(fast)delay-=5;if(heavy||k==='clear')speed-=3}
  if(r===2){if(heavy)speed+=3;if(fast)delay+=5}
  if(r===3){if(touch||k==='drop')spread-=6;if(flat)speed-=3}
@@ -40,8 +42,6 @@ export function inReach(b,c,i,manual=true){
    Math.hypot(b.x-c.x,b.z-c.z)<=(manual?handReach:reach)(c.y)
 }
 export const lateWindow=.145
-export const specialNames={rush:'破风',veil:'落羽'}
-export const slowTicks=35,slowFactor=5
 // Find an actual point on the descending trajectory near the planned intercept.
 // Both the HUD and the authoritative simulation use this same test. No rewind.
 export function contactNow(m,i=0,lag=0){
@@ -76,7 +76,7 @@ export function stroke(action,{x=0,y,z,vx=0,vy=0,vz=0},ctx={}){
 }
 export function redirect(d,aim,eta,b,enable){
  if(d.locked||eta<=.08||!d.kind){d.locked=true;return}
- const width=2.43
+ const width=aimWidth
  const k=d.lane,edge=.864/width
  let x=aim.x
  if((k===0&&Math.abs(x)>edge)||(k===1&&x<edge)||(k===-1&&x>-edge)){
@@ -87,17 +87,17 @@ export function redirect(d,aim,eta,b,enable){
  }
  d.aim={x,y:aim.y}
 }
-export const lane=x=>Math.abs(x)<=.864/2.43?0:Math.sign(x)
+export const lane=x=>Math.abs(x)<=.864/aimWidth?0:Math.sign(x)
 export const baseType=k=>({kill:'smash',jump:'smash',block:'net',dive:'net'})[k]||k
-export const maxVel={clear:58,lift:36,drive:43,smash:85,kill:32,jump:95,drop:25,net:10,block:15,dive:16}
+export const maxVel={clear:58,lift:36,drive:43,smash:68,kill:32,jump:74,drop:25,net:10,block:15,dive:16}
 export const side=i=>i?-1:1
-export const edge=f=>Math.abs(f.target.x)>2.603||Math.abs(f.target.z)>6.713
+export const edge=f=>outside(f.target)
 export const seedRng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 export function resetActor(b,x,z){
- return Object.assign(b,{x,z,vx:0,vz:0,jump:0,shot:null,cool:0,gait:0,split:0,fall:0,stepCount:0,heading:null,coast:0,work:load()})
+ return Object.assign(b,{x,z,vx:0,vz:0,jump:0,shot:null,cool:0,rushed:false,gait:0,split:0,fall:0,stepCount:0,heading:null,coast:0,work:load()})
 }
 export function actor(k){
- return resetActor({...k,energy:1,focus:100,swaps:1},0,0)
+ return resetActor({...k,energy:1,focus:0,quality:null,swaps:1},0,0)
 }
 export function newStats(){return {hits:0,perfect:0,smash:0,speed:0,best:0,errors:0}}
 export function chooseContact(f,b,i,wait=0){

@@ -136,7 +136,12 @@ export class Room {
    }
    if(p.op==='cancelHold'){b.held=null;return}
    if(p.rally!==m.rally)return reject('rally')
-   if(p.op==='hold'&&m.state==='flight'&&m.turn===i&&m.eta>.4&&!b.held&&['long','touch','attack'].includes(p.action))b.held={action:p.action,time:m.time}
+   if(p.op==='whiff'){
+     b.held=null
+     if(i===m.hitter&&m.whiff(i,'未到接球回合'))this.nextSend=0
+     return
+   }
+   if(p.op==='hold'&&m.actors[i].cool<=0&&m.state==='flight'&&m.turn===i&&m.eta>m.window&&!b.held&&['long','touch','attack'].includes(p.action))b.held={action:p.action,time:m.time}
    if(p.op==='hit'){
      const lag=Math.min(.08,(c.ping||0)/2000)
      const charge=b.held?.action===p.action&&m.time-b.held.time>=.38?1:0

@@ -126,14 +126,15 @@ test('2.2 · rebind rejects reserved controls, swaps duplicate keys and both mou
  const labels=Object.keys(slots).map(id=>label(saved,id))
  assert.equal(new Set(labels).size,labels.length)
  assert.ok(controlsHelp(saved,(a,b)=>a+b,()=>'' ).includes('<kbd>T</kbd>'))
- assert.ok(keyPanel(saved,'','',()=>'',()=>'').includes('右键　破风强攻'))
+ assert.ok(keyPanel(saved,'','',()=>'',()=>'').includes('右键　强势线路'))
  for(const [normal,special] of [['long','rush'],['touch','veil'],['drive','drive']]){
    assert.equal(combo(normal,false),normal);assert.equal(combo(normal,true),special)
  }
 })
-test('2.2 · focus is spent once at impact, no spend on a whiff or serve, then +25 per return',()=>{
+test('2.2 · focus is spent once at impact, no spend on a whiff or serve, variable charge per return',()=>{
  for(const special of ['rush','veil']){
    const m=lesson()
+   m.p.focus=100;m.p.player=2
    receive(m)
    m.request(special);m.request('touch');m.tick()
    assert.equal(m.p.focus,100);assert.equal(m.decision.special,special)
@@ -146,19 +147,22 @@ test('2.2 · focus is spent once at impact, no spend on a whiff or serve, then +
    for(let j=0;j<slowTicks;j++)m.tick()
    assert.equal(m.slow,0);assert.equal(m.frame-frame,slowTicks/slowFactor)
    assert.ok(Math.abs(m.time-time-step*slowTicks/slowFactor)<1e-8)
-   m.tick();assert.equal(m.frame-frame,slowTicks/slowFactor+1)
-   const miss=lesson()
+   const elapsed=m.defense?3:1;for(let j=0;j<elapsed;j++)m.tick()
+   assert.equal(m.frame-frame,slowTicks/slowFactor+1)
+   const miss=lesson();miss.p.focus=100
    until(miss,()=>miss.eta<.18);miss.request(special)
    until(miss,()=>miss.failed)
    assert.equal(miss.p.focus,100);assert.equal(miss.slow,0)
    const s=new Match({first:0})
+   assert.equal(s.p.focus,0);s.p.focus=100
    assert.ok(!s.press(special))
    assert.equal(s.p.focus,100)
    for(let j=0;j<4;j++){
      const n=lesson();n.p.focus=j*25;receive(n)
      assert.ok(n.press(special))
      until(n,()=>n.rally===2)
-     assert.equal(n.p.focus,(j+1)*25)
+     assert.ok(n.p.focus>j*25&&n.p.focus<=100)
+     assert.equal(n.p.focus,j*25+n.p.quality.gain)
      assert.equal(n.special,null);assert.equal(n.slow,0)
      assert.equal(n.events.at(-1).kind,special==='rush'?'clear':'drop')
    }
@@ -167,6 +171,7 @@ test('2.2 · focus is spent once at impact, no spend on a whiff or serve, then +
 test('2.2 · both network seats charge and trigger identical slow time, a rollback restores the meter',()=>{
  for(const i of [0,1]){
    const m=new Match({online:true,first:1-i,seed:111})
+   m.actors[i].focus=100;m.ready()
    m.press('long',0,1-i)
    until(m,()=>m.state==='flight')
    until(m,()=>m.eta<.215,()=>{m.inputs[i]=footwork(m,i)})
@@ -182,7 +187,7 @@ test('2.2 · both network seats charge and trigger identical slow time, a rollba
       assert.equal(r.hitter,i^j)
       const air=r.air
       r.advance(.025)
-      assert.ok(Math.abs(r.air-air-.005)<.0001)
+      assert.ok(Math.abs(r.air-air-.025/slowFactor)<.0001)
    }
    assert.ok(Math.abs(views[0].ball.x+views[1].ball.x)<1e-7)
    m.rollback()
@@ -209,8 +214,9 @@ test('2.2 · feedback distinguishes the winner, the player at fault and other ru
 test('2.2 · the special shots keep physics, predicted aims and distinct shot shapes',()=>{
  function shot(action){
    const m=lesson()
+   m.p.player=2;m.p.focus=100
    receive(m)
-   m.aim={x:-.65,y:.06}
+   m.aim={x:-.58,y:.06}
    assert.ok(m.press(action))
    const prediction=m.aimFor(m.decision.action)
    until(m,()=>m.rally===2)
