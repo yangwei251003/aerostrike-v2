@@ -1,12 +1,38 @@
-# 凌空 2.5 · AEROSTRIKE
+# 凌空 AEROSTRIKE　·　第一人称羽毛球
 
-第一人称羽毛球，支持电脑键鼠与手机触控。单打、双打都能独自开赛，也能和朋友在同一网络里组队。镜头自动追球，鼠标或左下摇杆负责选落点。
+[![凌空 2.5 实机宣传片封面，点击进入球场](docs/cover-25.jpg)](https://yangwei251003.github.io/aerostrike-v2/play.html)
 
-[在线试玩](https://raw.githack.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/play.html)　[单机 HTML](https://raw.githubusercontent.com/yangwei251003/aerostrike-v2/feature/doubles-mobile/index.html)　[实战与测试记录](docs/verification-25.md)　[动作评分](docs/motion-review.md)　[开场动画](scripts/sky/README.md)
+**[在线开打](https://yangwei251003.github.io/aerostrike-v2/play.html)　·　[下载离线版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-Offline.zip)　·　[下载局域网联机版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-LAN.zip)　·　[版本发布页](https://github.com/yangwei251003/aerostrike-v2/releases/latest)**
 
-![双打中轮到自己接球，左上移动，左下选择落点，右上看全场，右下出拍](docs/doubles-25.png)
+把对手调到底线，再把下一拍轻轻吊到网前。也可以把后场交给搭档，自己上网等一个扑杀的机会。
 
-2.5 从 2.4 的 `978472f` 继续开发，保留双打、自动追球、电脑松键微调与海风过网开场动画。代码、静态试玩页和离线文件都在 `feature/doubles-mobile`。原分支与主分支的 Pages 首页保持原样。第一次打开静态试玩页可能要点击 **Open the page**。手机对局中可随时转屏。[查看竖屏画面](docs/portrait-25.png)
+《凌空》是一款用 Three.js 开发的开源 3D 羽毛球游戏。镜头自动追球，你来判断站位、出手时机和回球落点。电脑和手机都能玩，无需注册。
+
+[电脑端宣传片 · 横屏 24 秒](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-PC.mp4)　｜　[手机端宣传片 · 竖屏 24 秒](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-Mobile.mp4)
+
+## 选一种方式上场
+
+| 想怎么玩 | 从这里开始 |
+| --- | --- |
+| 现在就打一局 | 用支持 WebGL 2 的浏览器打开[在线版](https://yangwei251003.github.io/aerostrike-v2/play.html)，选单打或双打。一个人也能带电脑搭档出场 |
+| 断网也能玩 | 下载 [Offline.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-Offline.zip)，先解压，再用电脑浏览器打开 `index.html`，无需安装 Node.js |
+| 和朋友一起打 | 2 至 4 人连同一局域网。房主安装 Node.js 22+，解压 [LAN.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-LAN.zip)，Windows 双击「联机启动.cmd」，所有人打开同一个房主地址。房间可用电脑补位 |
+| 研究或修改游戏 | [下载源码](https://github.com/yangwei251003/aerostrike-v2/archive/refs/heads/main.zip) 或克隆仓库，按[构建说明](#从源码运行)运行。原创代码采用 [MIT 许可](LICENSE) |
+
+## 第一次接球
+
+**电脑**　鼠标瞄准发球区，左键长发，右键短发。来球时按 WASD 跑向蓝圈，靠近后松键微调。等提示圈变绿，左键打高远、右键吊球，或按空格进攻。
+
+**手机**　左上移动、左下选落点、右下击球。默认自动跑位，推杆就能接管。右上俯视图能看到双方站位。转动手机或点比分旁的旋转键，继续同一回合。
+
+![双打实战，左上移动，左下选择落点，右上看全场，右下出拍](docs/doubles-25.png)
+
+[竖屏实战](docs/portrait-25.png)　·　[双打分工](#双打分工)　·　[测试记录](docs/verification-25.md)　·　[动作设计](docs/motion-review.md)　·　[开场动画制作](scripts/sky/README.md)
+
+## 参与开发
+
+欢迎在 [Issues](https://github.com/yangwei251003/aerostrike-v2/issues) 反馈手感和兼容性问题。请写明设备、浏览器、游戏模式和复现步骤。如果与某次接球有关，最好附上当时的站位和球路。提交改动前，请运行 `npm test` 和 `npm run build`，并一起更新两个 HTML 入口。
+
 
 ## 手机上手
 
@@ -122,26 +148,12 @@ npm run build
 npm start
 ~~~
 
-构建会生成可直接打开的 index.html 和供静态托管的 play.html。后者的入口约 1.29 MB，另行请求 src 下的图像、声音、字库和视频。静态预览首次打开可能需要点击 Open the page。离线游玩请单独保存 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
+构建会生成可直接打开的 index.html 和供静态托管的 play.html。后者的入口约 1.29 MB，另行请求 src 下的图像、声音、字库和视频。离线游玩请单独保存 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
 
 ## 版本与来源
 
 2.5.0 对调手机移动和落点摇杆，支持比赛中横竖屏切换。加入手机自适应分辨率，减轻角色与场馆渲染负担，限制单机卡顿后的一帧位移，缓和联机位置校正。联机协议仍为 6。[本版验证](docs/verification-25.md)
 
-2.4.0 加入单机与联机双打、手机双摇杆和俯视图、电脑松键微调及自动跑位。追球镜头与瞄准分离，调整入门回球节奏。联机协议为 6，房主与玩家均使用此版本。[本版验证](docs/verification-24.md)
-
-2.3.1 将首页短片更换为新的 1080p 二维动画，配有独立乐谱、球场音效和播放封面。游戏规则及房间协议沿用 2.3.0。
-
-2.3.0 增加动态首页、自定义小地图和极限反手预览，重做鱼跃支撑与起身。调整强攻和反击策略，加入本地移动预测、联机绝技同步和球路恢复。房间协议已升级，双方使用同一版客户端和服务端。详见[动作、平衡和实机记录](docs/verification-23.md)。
-
-2.2.0 改为手动跑位和全场瞄准，引入击球质量、空挥收拍和四人绝技。重新约束握拍、持球、前臂、肩胯和跳杀换腿。新增 12 项动作预览与镜头定格。可运行 node scripts/balance.mjs 20 重做 240 场对照。
-
-2.1.0 重做逐拍体力与分间恢复、疲劳反馈、首页和窗口。新增 3D 试穿与试挥、羽毛球外观、触球特效、逐分体力图。修复联机发球传输中速度上限丢失导致的接发显示异常。[变更与测试](docs/verification-21.md)　[保留的 2.0.1 版本](https://github.com/yangwei251003/aerostrike-v2/releases/tag/v2.0.1)
-
-2.0.1 修正接到击球指令时突然跨步的问题，调整鱼跃蹬地、抬跟和复位。见[同一球双方视角](docs/dive-summary.jpg)。
-
-2.0.0 从[原版](https://github.com/yangwei251003/aerostrike-badminton)独立演进，保留原作的实时三维球场与单机入口，新增统一双方判定、标准赛、好友房、双拍、战术模式、训练与外观工坊。对手与手臂由程序骨骼和动作曲线驱动，极限姿势仍有短暂伸展。看台为环景。球速指模型初速。支持桌面键鼠单打。
-
-[物理与设计依据](docs/research.md)　[2.0 历史测试记录](docs/verification.md)
+[物理与设计依据](docs/research.md)
 
 原创部分用 [MIT](LICENSE)。看台沿用原作的生成式图像。新版封面、静物及球衣纹理见[美术文件](src/art/README.md)。第三方内容沿用各自许可，见 [Three.js](licenses/three.txt)、[ws](licenses/ws.txt)、[Barlow 字体](licenses/Barlow.txt)、[人物基础网格](src/rival/CREDITS.md)、[声音来源](src/audio/CREDITS.md)。
