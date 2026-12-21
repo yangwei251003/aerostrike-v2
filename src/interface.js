@@ -37,7 +37,7 @@ export function extra(p,ctx){
  if(p==='learn')return ['GET STARTED','分步上手',lessons.map((s,j)=>choose('learn-'+j,s,opt.touch?[
   '看蓝圈跑位，六球中成功四球','来球贴身时点吊球，自动换握轻挡','中路点平抽',
   '退到蓝圈，提前点跳杀','原地等低球，提前点鱼跃','死球时点换拍'][j]:[
-  '跟蓝圈移动，六球中成功四球','追身球先按 '+k('KeyQ')+'，再轻挡','中路球按 '+k('KeyR'),
+  opt.footwork==='auto'?'自动跑位，绿圈时回球，六球中成功四球':'跟蓝圈移动，六球中成功四球','追身球先按 '+k('KeyQ')+'，再轻挡','中路球按 '+k('KeyR'),
   '退到蓝圈，提前至少 180 毫秒按 '+k('KeyE'),'原地等待低球，提前按 '+k('KeyF'),'死球按 '+k('KeyB')+' 申请换拍'][j])).join('')+primary('standard','跳过教学 · 标准赛')]
  if(p==='keys')return ['KEY BINDINGS','键鼠设置',keyPanel(opt,bind,ctx.notice,btn,primary)]
  if(p==='online'){

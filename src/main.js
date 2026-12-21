@@ -5,7 +5,7 @@ import {detectTouch,touchControls} from './mobile.js'
 import {connect,defaultServer} from './online.js'
 import {Remote} from './sync.js'
 import {weekly,challenge,guidance,bestOf} from './formats.js'
-import {actionFor,codeFor,combo,controlsHelp,label,lessonKeys,movementHelp,rebind,restoreBindings,slots} from './controls.js'
+import {actionFor,codeFor,combo,controlsHelp,label,lessonKeys,movementHelp,restoreFootwork,rebind,restoreBindings,slots} from './controls.js'
 import {contactNow,fineStep,inReach,lateWindow,stroke} from './rules.js'
 import {armed,axis,fault,margin,signatures,specialAction,cutActive,rate} from './tactics.js'
 import {extra,names,validSkin,acquire,safe} from './interface.js'
@@ -34,7 +34,7 @@ document.fonts.add(face);face.load()
 const dataKey='aerostrike-v2-manual'
 let old={}
 try{old=JSON.parse(localStorage.getItem(dataKey)||localStorage.getItem('aerostrike-v2'))||{}}catch{}
-const opt={touch:detectTouch(),autoRun:true,footwork:'fine',beginnerTime:true,level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
+const opt={touch:detectTouch(),autoRun:true,beginnerTime:true,level:0,goal:5,player:0,rival:1,main:0,reserve:1,skin:0,bird:0,suit:0,fx:0,binds:{},feint:false,crowd:.64,cue:.78,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:.74,
   cinema:true,help:true,sfx:.9,music:.5,trail:true,quality:1,fov:78,sens:1,...old.opt}
 delete opt.assist
 // 2.4 stored the low mobile preset even when the user never opened settings.
@@ -42,7 +42,8 @@ if(opt.touch&&!opt.adaptiveQuality&&opt.quality===0)opt.quality=1
 opt.adaptiveQuality=true
 if(![0,1,2].includes(opt.quality))opt.quality=1
 const movementModes={fine:'松键微调',auto:'自动跑位',manual:'纯手动'}
-if(!Object.hasOwn(movementModes,opt.footwork))opt.footwork='fine'
+opt.footwork=restoreFootwork(opt)
+opt.footworkVersion=1
 function movementKeys(m){
  if(opt.touch)return touch.tick(m)
  m.keys.auto=opt.footwork==='auto'
@@ -136,14 +137,14 @@ function modal(p){
       players.map((v,i)=>row('0'+(i+1)+'　'+v.name,'<small>'+names[Math.min(i,2)]+'　/　'+v.style+'</small>')).join('')+primary('t0','挑战林澈')
    }else if(p==='drill'){
     tag='TRAINING';h='专项训练'
-    body=primary('learn',opt.touch?'新手课堂 · 跑位与回球':'新手课堂 · 手动跑位')+btn('week','每周战术题')+'<p>无局分限制，自动补球。按提示移动，靠近蓝圈后出拍。陪练尽量按选定线路回球，遇到死球或低球会调整。</p>'+
+    body=primary('learn','新手课堂 · 跑位与回球')+btn('week','每周战术题')+'<p>无局分限制，自动补球。看准绿圈出拍。陪练尽量按选定线路回球，遇到死球或低球会调整。</p>'+
     choose('d0','01　高远与扣杀','后场高球')+choose('d1','02　网前手感','前场短球')+choose('d2','03　接杀防守','先挑球，再接杀')
    }else if(p==='stats'){
     tag='PERSONAL BEST';h='我的战绩'
     body=grid([[rec.games,'标准赛完赛'],[rec.quick,'快速与双打'],[rec.online,'好友赛完赛'],[rec.wins,'标准赛胜场'],[rec.onlineWins||0,'好友赛胜场'],[rec.tours,'巡回赛冠军'],[rec.speed,'最高球速 km/h'],[rec.best,'最长回合 · 拍'],[rec.perfect,'精准击球']])+(rec.recent||[]).slice(0,4).map(x=>row(x.void?'无结果':x.win?'胜':'负',x.score.join(' – ')+'　'+safe(x.reason))).join('')+'<p>战绩保存在当前浏览器。专项训练不计入比赛记录。</p>'+primary('back','返回')
    }else if(p==='options'){
     tag='SETTINGS';h='比赛设置'
-    body=toggle('触屏操作 · 双摇杆','touch')+(opt.touch?toggle('自动跑位 · 推杆接管','autoRun'):row('电脑跑位 · WASD 优先',btn('footwork',movementModes[opt.footwork]+' ↻','')))+toggle('入门单机 · 延长接球时间','beginnerTime')+'<div class="mapSetup"><div><h3>右上角小地图</h3>'+
+    body=toggle('触屏操作 · 双摇杆','touch')+(opt.touch?toggle('自动跑位 · 推杆接管','autoRun'):row('电脑跑位 · 按 WASD 接管',btn('footwork',movementModes[opt.footwork]+' ↻','')))+toggle('入门单机 · 延长接球时间','beginnerTime')+'<div class="mapSetup"><div><h3>右上角小地图</h3>'+
       range('地图大小','mapScale',70,175)+range('不透明度','mapOpacity',25,100)+
       '</div><div class="mapPreview"><canvas id="mapSample" width="256" height="422" aria-label="小地图预览"></canvas></div></div>'+
       '<div class="settings"><div><h3>音量与镜头</h3>'+
@@ -485,7 +486,7 @@ function updateHud(q){
  const k=(slot,txt,cls='')=>'<kbd class="'+cls+'">'+key(slot)+'</kbd> '+txt
  show('guide',!point&&guide)
  if(guide)html('guide',serve&&!m.server&&!m.feeding?'<b>你发球</b>'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+'　·　鼠标控制落点':
-  '<kbd>WASD</kbd> 走位'+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+k('Space','进攻')+'<kbd>H</kbd> 指南')
+  (opt.footwork==='auto'?'自动跑位':'<kbd>WASD</kbd> 走位')+k('Mouse0',deep,'deep')+k('Mouse2',short,'short')+k('Space','进攻')+'<kbd>H</kbd> 指南')
  const netDelay=m.opts.online&&m.age>=.156
  text('mapLabel',netDelay?'等待同步':point?'落地位置':m.incoming?'你接球':pairs&&m.receiver===2&&m.state==='flight'?'搭档接球':m.serviceSide?'发球目标':pairs?'全场 2V2':'落点')
  const c=can?contactNow(m):null
@@ -632,7 +633,7 @@ function cmd(o){
     if(opt.touch&&game)fitScreen(viewport.turn?0:viewport.wide?-1:1)
  }
  else if(o==='footwork'){
-    opt.footwork=({fine:'auto',auto:'manual',manual:'fine'})[opt.footwork]
+    opt.footwork=({auto:'fine',fine:'manual',manual:'auto'})[opt.footwork]
     save()
     if(pane==='options')modal('options')
     else if(game){

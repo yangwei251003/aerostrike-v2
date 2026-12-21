@@ -2,7 +2,7 @@
 
 [![凌空 2.5 实机宣传片封面，点击进入球场](docs/cover-25.jpg)](https://yangwei251003.github.io/aerostrike-v2/play.html)
 
-**[在线开打](https://yangwei251003.github.io/aerostrike-v2/play.html)　·　[下载离线版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-Offline.zip)　·　[下载局域网联机版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-LAN.zip)　·　[版本发布页](https://github.com/yangwei251003/aerostrike-v2/releases/latest)**
+**[在线开打](https://yangwei251003.github.io/aerostrike-v2/play.html)　·　[下载离线版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.1-Offline.zip)　·　[下载局域网联机版](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.1-LAN.zip)　·　[版本发布页](https://github.com/yangwei251003/aerostrike-v2/releases/latest)**
 
 把对手调到底线，再把下一拍轻轻吊到网前。也可以把后场交给搭档，自己上网等一个扑杀的机会。
 
@@ -15,13 +15,13 @@
 | 想怎么玩 | 从这里开始 |
 | --- | --- |
 | 现在就打一局 | 用支持 WebGL 2 的浏览器打开[在线版](https://yangwei251003.github.io/aerostrike-v2/play.html)，选单打或双打。一个人也能带电脑搭档出场 |
-| 断网也能玩 | 下载 [Offline.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-Offline.zip)，先解压，再用电脑浏览器打开 `index.html`，无需安装 Node.js |
-| 和朋友一起打 | 2 至 4 人连同一局域网。房主安装 Node.js 22+，解压 [LAN.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.0-LAN.zip)，Windows 双击「联机启动.cmd」，所有人打开同一个房主地址。房间可用电脑补位 |
+| 断网也能玩 | 下载 [Offline.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.1-Offline.zip)，先解压，再用电脑浏览器打开 `index.html`，无需安装 Node.js |
+| 和朋友一起打 | 2 至 4 人连同一局域网。房主安装 Node.js 22+，解压 [LAN.zip](https://github.com/yangwei251003/aerostrike-v2/releases/latest/download/Aerostrike-2.5.1-LAN.zip)，Windows 双击「联机启动.cmd」，所有人打开同一个房主地址。房间可用电脑补位 |
 | 研究或修改游戏 | [下载源码](https://github.com/yangwei251003/aerostrike-v2/archive/refs/heads/main.zip) 或克隆仓库，按[构建说明](#从源码运行)运行。原创代码采用 [MIT 许可](LICENSE) |
 
 ## 第一次接球
 
-**电脑**　鼠标瞄准发球区，左键长发，右键短发。来球时按 WASD 跑向蓝圈，靠近后松键微调。等提示圈变绿，左键打高远、右键吊球，或按空格进攻。
+**电脑**　鼠标瞄准发球区，左键长发，右键短发。默认自动跑位，不用按方向键。等提示圈变绿，左键打高远、右键吊球，或按空格进攻。
 
 **手机**　左上移动、左下选落点、右下击球。默认自动跑位，推杆就能接管。右上俯视图能看到双方站位。转动手机或点比分旁的旋转键，继续同一回合。
 
@@ -57,8 +57,9 @@
 
 ![电脑端向接球点微调，球仍在视野中央](docs/footwork-24.png)
 
-- **松键微调** 默认开启。距推荐站位 1.1 米以内才生效，最高每秒 0.78 米，接近中心逐渐停稳。再次按 WASD 即可接管。发球、远球、搭档接球和死球时不会替你追球。
-- **自动跑位** 适合先熟悉击球和落点。**纯手动** 适合练习精确的启停。点左下角或在设置中切换三档。
+- **自动跑位** 默认开启。电脑负责接球跑位和出球后回位，双打会配合搭档补位。只需瞄准和击球。按住 WASD 临时接管，松开恢复自动。
+- **松键微调** 先用 WASD 跑向蓝圈，靠近后松键。距推荐站位 1.1 米以内才生效，最高每秒 0.78 米，接近中心逐渐停稳。再次按 WASD 即可接管。发球、远球、搭档接球和死球时不会替你追球。
+- **纯手动** 适合练习精确的启停。点对局左下角的跑位按钮或在比赛设置中切换三档，浏览器会记住选择。
 - **入门单机** 可在对方出球后提前轻点基础击球，快球和临近触球时会放慢。比赛设置可关闭延长接球时间。训练、较高难度和联机沿用各自节奏。
 - 小地图大小与透明度可以调整。首页循环播放 18 秒的无字动画，点「海风过网」从头带声音看，点画面或按 Esc 返回。
 
@@ -72,7 +73,7 @@
 
 把本分支的 index.html 保存到本地，用支持 WebGL 2 的浏览器打开。按 Enter 快速开打，按 U 切换全屏。鼠标瞄准对面的亮区，左键发长球或右键发短球。偶数分从右区发往左区，奇数分反过来。球托压线有效。发球过短、错区、出界或没过网，对方得一分。
 
-发球后用 WASD 回中。蓝圈标出推荐站位，偏一点也能接。白圈变绿就可以点按，黄绿色时机最佳。橙色说明还要挪动。空挥会出动作并扣体力，收拍中重复点击不会预存下一拍。默认视野 78°，可调 60° 至 92°。设置页可以改键，已占用的按键会互换。
+自动跑位时发球后会自行回位。蓝圈标出推荐站位，偏一点也能接。白圈变绿就可以点按，黄绿色时机最佳。橙色说明还要挪动。空挥会出动作并扣体力，收拍中重复点击不会预存下一拍。默认视野 78°，可调 60° 至 92°。设置页可以改键，已占用的按键会互换。
 
 | 想做什么 | 操作 | 适用场景 |
 |---|---|---|
@@ -151,6 +152,8 @@ npm start
 构建会生成可直接打开的 index.html 和供静态托管的 play.html。后者的入口约 1.29 MB，另行请求 src 下的图像、声音、字库和视频。离线游玩请单独保存 index.html。另可在创建 .cache 文件夹后运行 node build.mjs --test 和 node server.mjs --qa 启动只监听回环地址的测试版。发布版不导出测试接口。画面不流畅时可先在设置里切换「均衡」或「流畅」，晕动敏感时把镜头动感调到最低。
 
 ## 版本与来源
+
+2.5.1 电脑端默认自动跑位。旧版松键微调会一次性切到自动，已选纯手动的玩家保留原设置。
 
 2.5.0 对调手机移动和落点摇杆，支持比赛中横竖屏切换。加入手机自适应分辨率，减轻角色与场馆渲染负担，限制单机卡顿后的一帧位移，缓和联机位置校正。联机协议仍为 6。[本版验证](docs/verification-25.md)
 

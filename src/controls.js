@@ -35,6 +35,12 @@ export function combo(action,modifier){
  if(modifier&&action==='touch')return 'veil'
  return action
 }
+// Old saves contain 'fine' even when the player never chose a mode.
+// Keep deliberate manual play and all choices made after this migration.
+export function restoreFootwork(opt){
+ if(opt.footwork==='manual')return 'manual'
+ return opt.footworkVersion===1&&opt.footwork==='fine'?'fine':'auto'
+}
 export function movementHelp(b,plan){
  const dx=plan.x-b.x,dz=plan.z-b.z
  const axis=Math.max(.25,Math.hypot(dx,dz)*.34)
@@ -43,7 +49,7 @@ export function movementHelp(b,plan){
 export function lessonKeys(o){
  if(o.touch)return ['跑位与回球','追身换握','平抽','跳杀','鱼跃','分间换拍']
  const k=id=>label(o,id)
- return ['手动跑位与回球',k('KeyQ')+' · 变握',k('KeyR')+' · 平抽',k('KeyE')+' · 跳杀',k('KeyF')+' · 鱼跃',k('KeyB')+' · 换拍']
+ return ['跑位与回球',k('KeyQ')+' · 变握',k('KeyR')+' · 平抽',k('KeyE')+' · 跳杀',k('KeyF')+' · 鱼跃',k('KeyB')+' · 换拍']
 }
 export function keyPanel(o,bind,notice,btn,primary){
  const k=id=>label(o,id),skill=signatures[o.player??0]
@@ -61,7 +67,7 @@ export function keyPanel(o,bind,notice,btn,primary){
 }
 export function controlsHelp(o,row,primary){
  const k=id=>'<kbd>'+label(o,id)+'</kbd>',skill=signatures[o.player??0]
- return '<p>镜头自动追球，鼠标只管落点。按球下方的方向提示用 WASD 跑动，靠近蓝圈后松键，角色会慢慢调整脚步。白圈变绿时点按击球。按住方向键位始终由你控制。点击左下角「松键微调」可切换自动跑位或纯手动。</p>'+
+ return '<p>镜头自动追球，鼠标只管落点。默认自动跑位，来球时会追到接球点，出球后会回位。等白圈变绿，自己点按击球。按住 WASD 临时接管，松开继续自动。点左下角可切换为松键微调或纯手动。微调模式需先自行跑到蓝圈附近再松键。</p>'+
   row('<kbd>W A S D</kbd>　<kbd>Shift</kbd>','前后左右移动 · 加速追球')+
   row('<kbd>鼠标</kbd> 或 <kbd>方向键</kbd>','左右控线，上深下浅。红色会失分')+
   row(k('Mouse0')+' / '+k('KeyJ'),'长发球 · 高远 · 挑后场')+
